@@ -14,11 +14,20 @@ function theme --description "Switch Wallust preset theme or extract colors from
     else if test "$argv[1]" = "wall"
         set -l img $argv[2]
         if test -z "$img"
-            set img (fd -t f -e png -e jpg -e jpeg -e webp . ~/Pictures 2>/dev/null | fzf --prompt="Wallpaper > " --height=50% --reverse)
+            set -l files (fd -t f -e png -e jpg -e jpeg -e webp . ~/Pictures 2>/dev/null)
+            if test (count $files) -eq 0
+                echo "No wallpapers found in ~/Pictures. Usage: wall <path/to/image>"
+                return 1
+            end
+            set img (printf '%s\n' $files | fzf --prompt="Wallpaper > " --height=50% --reverse)
             test -z "$img"; and return 0
         end
         set -l abs_img (realpath "$img")
-        osascript -e "tell application \"System Events\" to tell every desktop to set picture to \"$abs_img\""
+        if type -q setwall
+            setwall "$abs_img"
+        else
+            osascript -e "tell application \"System Events\" to tell every desktop to set picture to \"$abs_img\""
+        end
         wallust run "$abs_img"
     else
         wallust theme "$argv[1]"

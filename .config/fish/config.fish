@@ -1,6 +1,5 @@
 # --- Environment & Paths ---
 eval (/opt/homebrew/bin/brew shellenv fish)
-source ~/.orbstack/shell/init2.fish 2>/dev/null || :
 
 fish_add_path /Users/dwskme/.local/bin
 fish_add_path /Users/dwskme/.cargo/bin
@@ -46,7 +45,7 @@ if status is-interactive
     alias hr="herdr"
     alias k="kubectl"
     alias kx="kubectx"
-    alias setwall="theme wall"
+    alias wall="theme wall"
     alias ls="eza --icons --group-directories-first"
     alias ll="eza -la --icons --group-directories-first --git"
     alias lt="eza --tree --level=2 --icons"

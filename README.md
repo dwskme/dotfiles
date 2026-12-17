@@ -45,8 +45,9 @@ Keyboard-first (mouse-compatible) macOS dev setup managed with GNU Stow.
 ```fish
 theme                   # fzf picker (Tokyo-Night, Catppuccin-Mocha, Kanagawa, Gruvbox-Dark, ...)
 theme Tokyo-Night       # Apply preset directly
-setwall                 # Pick wallpaper from ~/Pictures, set macOS desktop & regenerate colors
-setwall /path/to/img    # Apply specific wallpaper + colors
+wall                    # Pick wallpaper from ~/Pictures, set macOS desktop & regenerate colors
+wall /path/to/img       # Apply specific wallpaper + colors
+setwall                 # Launch your Rust setwall app (~/.cargo/bin/setwall)
 ```
 
 Press `Cmd + Shift + R` in Ghostty after switching themes to reload live.
@@ -62,7 +63,7 @@ Press `Cmd + Shift + R` in Ghostty after switching themes to reload live.
 | `sql` / `post` | `lazysql` / `posting` |
 | `tv` | `television` fuzzy finder |
 | `hr` / `tok` | `herdr` / `tokscale` |
-| `ls` / `ll` / `lt` / `cat` | `eza` / `bat` |
+| `wall` / `setwall` | Wallust wallpaper+theme / Rust `setwall` app |
 
 ## Apply / Restow
 
