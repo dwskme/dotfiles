@@ -1,72 +1,63 @@
-# macOS Dotfiles
+# riceSpice — Material 3 macOS Dotfiles
 
-Keyboard-first (mouse-compatible) macOS dev setup managed with GNU Stow.
+Fast, keyboard-first `end4-pC`-inspired Material Design 3 setup for macOS.
 
 ## Stack
-
 | Layer | Tool |
 | :--- | :--- |
-| **Window Manager** | [OmniWM](https://omniwm.app) (Dwindle BSP, Kanji `一`–`九` workspaces, auto-hiding bar) |
-| **Terminal** | Ghostty (native Metal, `JetBrainsMono Nerd Font`) |
-| **Multiplexer** | Zellij (compact, frameless, auto-launched) |
-| **Shell & Prompt** | Fish (vi-mode) + Starship + Atuin + Zoxide + fzf |
-| **Theming** | Wallust (dynamic wallpaper colors + built-in presets) |
-| **Core TUIs** | `nvim` (NvChad), `yazi`, `lazygit`, `serie`, `lazydocker`, `k9s`, `lazysql`, `posting`, `tv` (television), `btop`, `herdr`, `tokscale` |
+| **Window Manager** | **OmniWM** (Dwindle BSP + Niri toggle, 5 Kanji workspaces `一`–`五`, borderless) |
+| **Top Bar** | **StableBar** (unified non-fullscreen bar with native OmniWM workspaces) |
+| **Desktop Widgets & GUI** | **`ricespice-desktop`** (native SwiftUI — 8 draggable M3 widgets + Settings/Wallhaven GUI) |
+| **Color Engine** | **`matugen`** (wallpaper → Material 3 palettes for OmniWM, Ghostty, Zellij, Fish, btop, Yazi, Zed, Obsidian, Discord, Spicetify, VS Code, Chrome, macOS) |
+| **Wallpaper Picker** | **`setwall`** (GPU shader picker wrapped by `wall`) |
+| **Terminal** | **Ghostty** + **Zellij** + **Fish** + **Starship** |
 
-## OmniWM Shortcuts
+## How It Works
+1. Pick a wallpaper via `wall` (`setwall`) or the **Settings GUI** (`ricespice settings` → Local / Wallhaven).
+2. `wall` sets the macOS wallpaper, runs `matugen` (Light/Dark + 9 M3 schemes), and live-reloads Ghostty, Fish, Spicetify, OmniWM, and `ricespice-desktop` widgets.
+3. `ricespice-desktop` renders 8 always-draggable interactive widgets behind all windows (Cookie Clock, Media + Synced Lyrics, User Profile, CPU/RAM/Disk, Wallpaper Cutout, World Clocks, To-Do, Calendar) and saves positions to `~/.config/ricespice/layout.json`.
 
+## Workspaces (`Option + 1..5`)
+* `一` (`1`): **Ghostty** (Terminal)
+* `二` (`2`): **Antigravity / Zed** (Code)
+* `三` (`3`): **Chrome / Brave** (Web)
+* `四` (`4`): **Spotify / Discord** (Media & Chat)
+* `五` (`5`): **Misc / Free**
+
+## Keybindings (`Option` = SUPER)
 | Shortcut | Action |
 | :--- | :--- |
-| `Option + 1..9` | Switch workspace (`一`–`九`) |
-| `Option + Shift + 1..9` | Move window to workspace |
-| `Option + H / J / K / L` | Focus window (left / down / up / right) |
-| `Option + Shift + H / J / K / L` | Move window |
-| `Option + F` | Toggle fullscreen |
-| `Option + Shift + Space` | Toggle floating |
-| `Option + E` / `Option + S` | Toggle / swap split |
+| `Option + 1..5` / `+ Shift` | Switch workspace / Move window |
+| `Option + H / J / K / L` / `+ Shift` | Focus / Move window |
+| `Option + Q` | Close focused window |
+| `Option + F` | Instant in-workspace fullscreen (tiling-friendly) |
+| `Option + Shift + Space` | Toggle floating window |
+| `Option + E` / `Option + S` | Toggle / Swap Dwindle split |
 | `Option + Shift + B` | Balance window sizes |
-| `Control + Option + L` | Toggle workspace layout (Dwindle / Niri) |
-| `Option + \`` | Toggle Ghostty Quake dropdown |
-| `Control + Option + Space` | Command palette |
-| `Option + Shift + O` | Workspace overview |
-| `Cmd + Tab` / `Option + Tab` | Window switcher (active workspace / all workspaces) |
+| `Option + -` / `Option + =` | Shrink / Grow window |
+| `Option + Space` / `Option + V` | Unified Command Palette / Clipboard History |
+| `Option + Tab` | Workspace Overview |
+| `Option + \`` | Ghostty Quake Terminal |
+| `Option + 0` / `+ Shift` | Toggle / Assign Scratchpad |
+| `Control + Option + L` | Toggle Dwindle / Niri layout |
 
-## Ghostty & Zellij
-
-| Shortcut | Action |
-| :--- | :--- |
-| `Cmd + Shift + R` | Reload Ghostty config & Wallust colors |
-| `Ctrl + F` | Toggle Zellij floating pane |
-| `Ctrl + G` | Lock / unlock Zellij (for Neovim) |
-| `Ctrl + P` / `Ctrl + T` / `Ctrl + O` | Zellij pane / tab / session modes |
-
-## Theming (Wallust)
-
-```fish
-theme                   # fzf picker (Tokyo-Night, Catppuccin-Mocha, Kanagawa, Gruvbox-Dark, ...)
-theme Tokyo-Night       # Apply preset directly
-wall                    # Pick wallpaper from ~/Pictures, set macOS desktop & regenerate colors
-wall /path/to/img       # Apply specific wallpaper + colors
-setwall                 # Launch your Rust setwall app (~/.cargo/bin/setwall)
+## Commands
+```bash
+wall                                  # Pick wallpaper (setwall) & apply M3 theme
+wall --random                         # Random wallpaper + M3 theme
+wall --mode toggle                    # Toggle Dark / Light
+wall --scheme scheme-expressive       # Switch M3 color scheme live
+ricespice settings                    # Open native Settings & Wallhaven GUI
+ricespice                             # Open interactive TUI (presets, schemes, keys)
+ricespice preset apply <name>         # Apply 1-click preset
+ricespice preset save <name>          # Save current setup as preset
+ricespice widgets on|off|restart      # Control desktop widgets
+ricespice doctor                      # Health check
 ```
 
-Press `Cmd + Shift + R` in Ghostty after switching themes to reload live.
-
-## Shell Aliases
-
-| Command | Tool |
-| :--- | :--- |
-| `v` | `nvim` |
-| `y` | `yazi` (cd on exit) |
-| `lg` / `sr` | `lazygit` / `serie` |
-| `ld` / `k` / `kx` | `lazydocker` / `kubectl` / `kubectx` |
-| `sql` / `post` | `lazysql` / `posting` |
-| `tv` | `television` fuzzy finder |
-| `hr` / `tok` | `herdr` / `tokscale` |
-| `wall` / `setwall` | Wallust wallpaper+theme / Rust `setwall` app |
-
-## Apply / Restow
-
-```fish
-stow -R -d ~/dotfiles -t ~/.config .config
+## Install / Rollback
+```bash
+./install.sh --dry-run
+./install.sh
+./uninstall.sh
 ```

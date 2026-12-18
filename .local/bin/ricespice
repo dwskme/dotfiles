@@ -1,0 +1,291 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# riceSpice — One-Click Presets, Material 3 Studio & TUI Control Center
+export PATH="/opt/homebrew/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+
+CONFIG_DIR="$HOME/.config/ricespice"
+PRESETS_DIR="$CONFIG_DIR/presets"
+STATE_FILE="$CONFIG_DIR/state.json"
+mkdir -p "$PRESETS_DIR"
+
+pick_line() {
+    local prompt="$1"
+    if command -v fzf >/dev/null 2>&1; then
+        fzf --prompt="$prompt > " --height=50% --reverse --border
+    elif command -v tv >/dev/null 2>&1; then
+        tv
+    else
+        head -n 1
+    fi
+}
+
+cmd_preset() {
+    local sub="${1:-list}"
+    shift || true
+    case "$sub" in
+        list)
+            for f in "$PRESETS_DIR"/*.json; do
+                [ -f "$f" ] || continue
+                local name desc mode scheme bar
+                name="$(basename "$f" .json)"
+                desc="$(jq -r '.description // ""' "$f")"
+                mode="$(jq -r '.mode // "dark"' "$f")"
+                scheme="$(jq -r '.scheme // "scheme-tonal-spot"' "$f")"
+                bar="$(jq -r '.barProfile // "islands"' "$f")"
+                printf "%-20s [%-5s | %-18s | %-8s] %s\n" "$name" "$mode" "$scheme" "$bar" "$desc"
+            done
+            ;;
+        save)
+            local name="${1:-}"
+            local desc="${2:-Custom riceSpice preset}"
+            if [ -z "$name" ]; then
+                echo "Usage: ricespice preset save <name> [description]" >&2
+                exit 1
+            fi
+            local w m s b
+            w="$(jq -r '.wallpaper // ""' "$STATE_FILE" 2>/dev/null || echo "")"
+            m="$(jq -r '.mode // "dark"' "$STATE_FILE" 2>/dev/null || echo "dark")"
+            s="$(jq -r '.scheme // "scheme-tonal-spot"' "$STATE_FILE" 2>/dev/null || echo "scheme-tonal-spot")"
+            b="$(jq -r '.barProfile // "islands"' "$STATE_FILE" 2>/dev/null || echo "islands")"
+            jq -n --arg name "$name" --arg desc "$desc" --arg w "$w" --arg m "$m" --arg s "$s" --arg b "$b" \
+                '{name: $name, description: $desc, wallpaper: $w, mode: $m, scheme: $s, barProfile: $b}' \
+                > "$PRESETS_DIR/$name.json"
+            echo "riceSpice: saved preset '$name' -> $PRESETS_DIR/$name.json"
+            ;;
+        apply)
+            local name="${1:-}"
+            if [ -z "$name" ]; then
+                name="$(cmd_preset list | pick_line "Preset" | awk '{print $1}')"
+                [ -z "$name" ] && exit 0
+            fi
+            local file="$PRESETS_DIR/$name.json"
+            if [ ! -f "$file" ]; then
+                echo "riceSpice: preset '$name' not found in $PRESETS_DIR" >&2
+                exit 1
+            fi
+            local w m s b
+            w="$(jq -r '.wallpaper // ""' "$file")"
+            w="${w/#\~/$HOME}"
+            m="$(jq -r '.mode // "dark"' "$file")"
+            s="$(jq -r '.scheme // "scheme-tonal-spot"' "$file")"
+            b="$(jq -r '.barProfile // "islands"' "$file")"
+            if [ -n "$w" ] && [ -f "$w" ]; then
+                wall "$w" --mode "$m" --scheme "$s"
+            else
+                wall --mode "$m" --scheme "$s"
+            fi
+            if command -v omniwmctl >/dev/null 2>&1 && omniwmctl ping >/dev/null 2>&1; then
+                omniwmctl shell profile "$b" >/dev/null 2>&1 || true
+            fi
+            if [ -f "$STATE_FILE" ]; then
+                jq --arg b "$b" '.barProfile = $b' "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE"
+            fi
+            echo "riceSpice: applied preset '$name' ($m / $s / bar=$b)"
+            ;;
+        delete)
+            local name="${1:-}"
+            [ -n "$name" ] && rm -f "$PRESETS_DIR/$name.json" && echo "riceSpice: deleted preset '$name'"
+            ;;
+        *)
+            echo "Usage: ricespice preset [list|save <name>|apply <name>|delete <name>]"
+            exit 1
+            ;;
+    esac
+}
+
+cmd_keys() {
+    cat <<'EOF' | pick_line "riceSpice Keybinds" >/dev/null || true
+⌥ + 1..9            Switch workspace (一–九)
+⌥ + ⇧ + 1..9        Move window to workspace
+⌥ + H / J / K / L   Focus left / down / up / right
+⌥ + ⇧ + H/J/K/L     Move window
+⌥ + Q               Close focused window
+⌥ + F               Toggle fullscreen
+⌥ + ⇧ + F           Toggle full primary span
+⌥ + ⇧ + Space       Toggle floating window
+⌥ + E / ⌥ + S       Toggle / Swap Dwindle split
+⌥ + ⇧ + B           Balance window sizes
+⌥ + - / ⌥ + =       Shrink / Grow container
+⌥ + Space           Unified Command Palette
+⌥ + V               Clipboard History Palette
+⌥ + Tab             Workspace Overview
+⌥ + `               Ghostty Quake Terminal
+⌥ + 0 / ⌥ + ⇧ + 0   Toggle / Assign Scratchpad
+⌃ + ⌥ + L           Toggle Dwindle / Niri layout
+⌥ + B               Toggle Workspace Bar
+⌃ + ⌥ + S           OmniWM Settings
+EOF
+}
+
+cmd_doctor() {
+    echo "=== riceSpice Doctor ==="
+    local ok=1
+    for bin in omniwmctl setwall matugen jq stow; do
+        if command -v "$bin" >/dev/null 2>&1; then
+            echo "  [OK] $bin ($(command -v "$bin"))"
+        else
+            echo "  [FAIL] $bin missing"
+            ok=0
+        fi
+    done
+    if command -v ghostty >/dev/null 2>&1 || [ -d "/Applications/Ghostty.app" ]; then
+        echo "  [OK] ghostty (/Applications/Ghostty.app)"
+    else
+        echo "  [FAIL] ghostty missing"
+        ok=0
+    fi
+    if omniwmctl ping >/dev/null 2>&1; then
+        echo "  [OK] OmniWM IPC responding (pong)"
+        local errs
+        errs="$(omniwmctl query shell-widgets --json | jq -r '.result.payload.widgets[] | select(.error != null) | "\(.name): \(.error)"' 2>/dev/null || true)"
+        if [ -z "$errs" ]; then
+            echo "  [OK] All OmniWM shell widgets loaded with 0 errors"
+        else
+            echo "  [WARN] Widget errors:"
+            echo "$errs"
+            ok=0
+        fi
+    else
+        echo "  [FAIL] OmniWM not responding to ping"
+        ok=0
+    fi
+    for f in "$HOME/.config/omniwm/shell/themes/ricespice.luau" "$HOME/.cache/ricespice/palette.json" "$HOME/.config/ghostty/themes/ricespice" "$HOME/.config/zellij/themes/ricespice.kdl"; do
+        if [ -s "$f" ]; then
+            echo "  [OK] $f"
+        else
+            echo "  [WARN] $f not generated yet (run: wall --random)"
+        fi
+    done
+    [ "$ok" -eq 1 ] && echo "=== ALL CHECKS PASSED ===" || exit 1
+}
+
+cmd_tui() {
+    local choice
+    choice="$(printf '%s\n' \
+        "preset   Apply a 1-click preset" \
+        "wall     Pick wallpaper (setwall GPU picker)" \
+        "random   Random wallpaper + M3 theme" \
+        "mode     Toggle Dark / Light mode" \
+        "scheme   Switch Material 3 color scheme" \
+        "bar      Switch Bar style (islands / float / hug / minimal)" \
+        "keys     Search Option keybindings" \
+        "doctor   Run riceSpice health check" | pick_line "riceSpice" | awk '{print $1}')"
+    [ -z "$choice" ] && exit 0
+    case "$choice" in
+        preset) cmd_preset apply ;;
+        wall) wall ;;
+        random) wall --random ;;
+        mode) wall --mode toggle ;;
+        scheme)
+            local s
+            s="$(printf '%s\n' scheme-tonal-spot scheme-expressive scheme-vibrant scheme-fidelity scheme-monochrome scheme-neutral scheme-rainbow scheme-fruit-salad scheme-content | pick_line "M3 Scheme")"
+            [ -n "$s" ] && wall --scheme "$s"
+            ;;
+        bar)
+            local b
+            b="$(printf '%s\n' islands float hug minimal | pick_line "Bar Style")"
+            [ -n "$b" ] && omniwmctl shell profile "$b"
+            ;;
+        keys) cmd_keys ;;
+        doctor) cmd_doctor ;;
+    esac
+}
+
+cmd_unfullscreen() {
+    echo "riceSpice: exiting macOS Native Full Screen Spaces and routing windows..."
+    local apps
+    apps="$(omniwmctl query windows --json | jq -r '.result.payload.windows[] | select(.layoutReason == "native-fullscreen") | .app.name' | sort -u || true)"
+    if [ -n "$apps" ]; then
+        while IFS= read -r app; do
+            [ -z "$app" ] && continue
+            osascript -e "tell application \"System Events\" to tell process \"$app\" to repeat with w in windows
+                try
+                    if value of attribute \"AXFullScreen\" of w is true then
+                        set value of attribute \"AXFullScreen\" of w to false
+                    end if
+                end try
+            end repeat" >/dev/null 2>&1 || true
+        done <<< "$apps"
+        sleep 1.5
+    fi
+    # Route open apps cleanly to dedicated OmniWM workspaces
+    omniwmctl query windows --json | jq -r '.result.payload.windows[] | "\(.id)\t\(.app.bundleId)"' | while IFS=$'\t' read -r wid bid; do
+        case "$bid" in
+            com.google.antigravity) omniwmctl window move-to-workspace "$wid" 2 >/dev/null 2>&1 || true ;;
+            com.google.Chrome)      omniwmctl window move-to-workspace "$wid" 3 >/dev/null 2>&1 || true ;;
+            com.brave.Browser)      omniwmctl window move-to-workspace "$wid" 4 >/dev/null 2>&1 || true ;;
+            com.spotify.client)     omniwmctl window move-to-workspace "$wid" 5 >/dev/null 2>&1 || true ;;
+            com.hnc.Discord)        omniwmctl window move-to-workspace "$wid" 6 >/dev/null 2>&1 || true ;;
+        esac
+    done
+    echo "riceSpice: native fullscreen cleared (use Option+F for instant OmniWM fullscreen)."
+}
+
+cmd_widgets() {
+    local sub="${1:-status}"
+    local bin="$HOME/.local/bin/ricespice-desktop"
+    case "$sub" in
+        on|start)
+            if pgrep -x ricespice-desktop >/dev/null 2>&1; then
+                echo "riceSpice: desktop widgets already running."
+            else
+                nohup "$bin" >/dev/null 2>&1 &
+                disown
+                echo "riceSpice: desktop widgets started."
+            fi
+            ;;
+        off|stop)
+            pkill -x ricespice-desktop >/dev/null 2>&1 || true
+            echo "riceSpice: desktop widgets stopped."
+            ;;
+        restart)
+            pkill -x ricespice-desktop >/dev/null 2>&1 || true
+            sleep 0.3
+            nohup "$bin" >/dev/null 2>&1 &
+            disown
+            echo "riceSpice: desktop widgets restarted."
+            ;;
+        toggle)
+            if pgrep -x ricespice-desktop >/dev/null 2>&1; then
+                cmd_widgets off
+            else
+                cmd_widgets on
+            fi
+            ;;
+        status)
+            if pgrep -x ricespice-desktop >/dev/null 2>&1; then
+                echo "riceSpice: desktop widgets running (PID $(pgrep -x ricespice-desktop | head -n 1))"
+            else
+                echo "riceSpice: desktop widgets stopped"
+            fi
+            ;;
+        *)
+            echo "Usage: ricespice widgets [on|off|toggle|restart|status]"
+            exit 1
+            ;;
+    esac
+}
+
+case "${1:-tui}" in
+    tui) cmd_tui ;;
+    preset) shift; cmd_preset "$@" ;;
+    bar) shift; omniwmctl shell profile "${1:-islands}" ;;
+    scheme) shift; wall --scheme "${1:-scheme-tonal-spot}" ;;
+    mode) shift; wall --mode "${1:-toggle}" ;;
+    keys) cmd_keys ;;
+    unfullscreen) cmd_unfullscreen ;;
+    widgets) shift; cmd_widgets "$@" ;;
+    settings)
+        if ! pgrep -x ricespice-desktop >/dev/null 2>&1; then
+            cmd_widgets on
+            sleep 0.4
+        fi
+        pkill -USR1 -x ricespice-desktop >/dev/null 2>&1 || true
+        ;;
+    doctor) cmd_doctor ;;
+    *)
+        echo "Usage: ricespice [tui|preset|bar|scheme|mode|keys|unfullscreen|widgets|settings|doctor]"
+        exit 1
+        ;;
+esac

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Reversible macOS speed & minimal chrome tweaks for riceSpice (no sudo)
+case "${1:-apply}" in
+    apply)
+        # Keep macOS menu bar static (no hover slide-down over OmniWM overlappingMenuBar) & auto-hide Dock
+        defaults write NSGlobalDomain _HIHideMenuBar -bool false
+        defaults write com.apple.dock autohide -bool true
+        defaults write com.apple.dock autohide-delay -float 0
+        defaults write com.apple.dock autohide-time-modifier -float 0.12
+        defaults write com.apple.dock expose-animation-duration -float 0.1
+        defaults write com.apple.dock "mru-spaces" -bool false
+
+        # Ultra-fast window & focus animations + snappy key repeat
+        defaults write NSGlobalDomain NSAutomaticWindowAnimationsEnabled -bool false
+        defaults write NSGlobalDomain NSWindowResizeTime -float 0.001
+        defaults write NSGlobalDomain NSUseAnimatedFocusRing -bool false
+        defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false
+        defaults write NSGlobalDomain InitialKeyRepeat -int 15
+        defaults write NSGlobalDomain KeyRepeat -int 1
+
+        killall Dock SystemUIServer >/dev/null 2>&1 || true
+        echo "riceSpice: macOS speed tweaks applied."
+        ;;
+    restore)
+        defaults write NSGlobalDomain _HIHideMenuBar -bool false
+        defaults delete NSGlobalDomain NSAutomaticWindowAnimationsEnabled >/dev/null 2>&1 || true
+        defaults delete NSGlobalDomain NSWindowResizeTime >/dev/null 2>&1 || true
+        defaults delete NSGlobalDomain NSUseAnimatedFocusRing >/dev/null 2>&1 || true
+        defaults delete com.apple.dock autohide-delay >/dev/null 2>&1 || true
+        defaults delete com.apple.dock autohide-time-modifier >/dev/null 2>&1 || true
+        defaults delete com.apple.dock expose-animation-duration >/dev/null 2>&1 || true
+        killall Dock SystemUIServer >/dev/null 2>&1 || true
+        echo "riceSpice: macOS defaults restored."
+        ;;
+    *)
+        echo "Usage: ricespice-macos-tweaks [apply|restore]"
+        exit 1
+        ;;
+esac

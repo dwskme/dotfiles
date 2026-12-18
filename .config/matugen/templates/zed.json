@@ -1,0 +1,63 @@
+{
+  "$schema": "https://zed.dev/schema/themes/v0.2.0.json",
+  "name": "riceSpice",
+  "author": "riceSpice (matugen Material 3)",
+  "themes": [
+    {
+      "name": "riceSpice Dark",
+      "appearance": "dark",
+      "style": {
+        "background": "{{colors.background.dark.hex}}",
+        "editor.background": "{{colors.background.dark.hex}}",
+        "editor.gutter.background": "{{colors.background.dark.hex}}",
+        "editor.foreground": "{{colors.on_surface.dark.hex}}",
+        "editor.active_line.background": "{{colors.surface_container.dark.hex}}",
+        "surface.background": "{{colors.surface_container.dark.hex}}",
+        "elevated_surface.background": "{{colors.surface_container_high.dark.hex}}",
+        "panel.background": "{{colors.surface_container_low.dark.hex}}",
+        "tab_bar.background": "{{colors.surface_container_lowest.dark.hex}}",
+        "tab.active_background": "{{colors.surface_container_high.dark.hex}}",
+        "tab.inactive_background": "{{colors.surface_container_low.dark.hex}}",
+        "title_bar.background": "{{colors.background.dark.hex}}",
+        "status_bar.background": "{{colors.surface_container.dark.hex}}",
+        "border": "{{colors.outline_variant.dark.hex}}",
+        "border.focused": "{{colors.primary.dark.hex}}",
+        "text": "{{colors.on_surface.dark.hex}}",
+        "text.muted": "{{colors.on_surface_variant.dark.hex}}",
+        "text.accent": "{{colors.primary.dark.hex}}",
+        "element.selected": "{{colors.primary_container.dark.hex}}",
+        "element.hover": "{{colors.surface_container_high.dark.hex}}",
+        "terminal.background": "{{colors.background.dark.hex}}",
+        "terminal.foreground": "{{colors.on_surface.dark.hex}}"
+      }
+    },
+    {
+      "name": "riceSpice Light",
+      "appearance": "light",
+      "style": {
+        "background": "{{colors.background.light.hex}}",
+        "editor.background": "{{colors.background.light.hex}}",
+        "editor.gutter.background": "{{colors.background.light.hex}}",
+        "editor.foreground": "{{colors.on_surface.light.hex}}",
+        "editor.active_line.background": "{{colors.surface_container.light.hex}}",
+        "surface.background": "{{colors.surface_container.light.hex}}",
+        "elevated_surface.background": "{{colors.surface_container_high.light.hex}}",
+        "panel.background": "{{colors.surface_container_low.light.hex}}",
+        "tab_bar.background": "{{colors.surface_container_lowest.light.hex}}",
+        "tab.active_background": "{{colors.surface_container_high.light.hex}}",
+        "tab.inactive_background": "{{colors.surface_container_low.light.hex}}",
+        "title_bar.background": "{{colors.background.light.hex}}",
+        "status_bar.background": "{{colors.surface_container.light.hex}}",
+        "border": "{{colors.outline_variant.light.hex}}",
+        "border.focused": "{{colors.primary.light.hex}}",
+        "text": "{{colors.on_surface.light.hex}}",
+        "text.muted": "{{colors.on_surface_variant.light.hex}}",
+        "text.accent": "{{colors.primary.light.hex}}",
+        "element.selected": "{{colors.primary_container.light.hex}}",
+        "element.hover": "{{colors.surface_container_high.light.hex}}",
+        "terminal.background": "{{colors.background.light.hex}}",
+        "terminal.foreground": "{{colors.on_surface.light.hex}}"
+      }
+    }
+  ]
+}

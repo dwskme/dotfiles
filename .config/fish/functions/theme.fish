@@ -1,39 +1,14 @@
-function theme --description "Switch Wallust preset theme or extract colors from a wallpaper"
+function theme --description "Switch riceSpice Material 3 scheme, mode, or preset"
     if test (count $argv) -eq 0
-        set -l presets \
-            Tokyo-Night \
-            Catppuccin-Mocha \
-            Kanagawa \
-            Gruvbox-Dark \
-            Nord \
-            Rose-Pine \
-            Everforest-Dark-Hard
-        set -l choice (printf '%s\n' $presets | fzf --prompt="Theme > " --height=40% --reverse)
-        test -z "$choice"; and return 0
-        wallust theme "$choice"
+        ~/.local/bin/ricespice tui
     else if test "$argv[1]" = "wall"
-        set -l img $argv[2]
-        if test -z "$img"
-            set -l files (fd -t f -e png -e jpg -e jpeg -e webp . ~/Pictures 2>/dev/null)
-            if test (count $files) -eq 0
-                echo "No wallpapers found in ~/Pictures. Usage: wall <path/to/image>"
-                return 1
-            end
-            set img (printf '%s\n' $files | fzf --prompt="Wallpaper > " --height=50% --reverse)
-            test -z "$img"; and return 0
-        end
-        set -l abs_img (realpath "$img")
-        if type -q setwall
-            setwall "$abs_img"
-        else
-            osascript -e "tell application \"System Events\" to tell every desktop to set picture to \"$abs_img\""
-        end
-        wallust run "$abs_img"
+        ~/.local/bin/wall $argv[2..-1]
+    else if test "$argv[1]" = "dark" -o "$argv[1]" = "light" -o "$argv[1]" = "toggle"
+        ~/.local/bin/wall --mode $argv[1]
     else
-        wallust theme "$argv[1]"
+        ~/.local/bin/ricespice preset apply $argv[1]
     end
-
-    if test -e ~/.cache/wallust/colors.fish
-        source ~/.cache/wallust/colors.fish
+    if test -f ~/.cache/ricespice/colors.fish
+        source ~/.cache/ricespice/colors.fish
     end
 end

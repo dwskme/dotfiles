@@ -14,12 +14,14 @@ local settings: OmniWMSettings = {
             minWidth = 950,
         },
         {
+            assignToWorkspace = "3",
             bundleId = "com.google.Chrome",
             id = "486CEFA6-69AA-4A3C-AF27-BCD38F4F138B",
             minHeight = 375,
             minWidth = 500,
         },
         {
+            assignToWorkspace = "2",
             bundleId = "dev.zed.Zed",
             id = "979F05F4-FFA2-4EDD-B23F-08A9944C759F",
             minHeight = 240,
@@ -50,18 +52,21 @@ local settings: OmniWMSettings = {
             minWidth = 500,
         },
         {
+            assignToWorkspace = "4",
             bundleId = "com.spotify.client",
             id = "2DE9390B-0DB4-4D0C-9ABA-06F76F1D4EA9",
             minHeight = 600,
             minWidth = 800,
         },
         {
+            assignToWorkspace = "4",
             bundleId = "com.hnc.Discord",
             id = "AF752D95-8497-4844-BE20-4C93E73BAEF2",
             minHeight = 500,
             minWidth = 800,
         },
         {
+            assignToWorkspace = "1",
             bundleId = "com.mitchellh.ghostty",
             id = "7876C9EF-437E-4D4F-9C27-B1B02F4AABCE",
             minHeight = 48,
@@ -78,6 +83,34 @@ local settings: OmniWMSettings = {
             id = "552FB77D-BF0E-4737-90A6-B5BC6986C579",
             minHeight = 320,
             minWidth = 660,
+        },
+        {
+            bundleId = "com.apple.systempreferences",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.calculator",
+            layout = "float",
+        },
+        {
+            bundleId = "com.apple.ArchiveUtility",
+            layout = "float",
+        },
+        {
+            bundleId = "cc.ffitch.shottr",
+            layout = "float",
+        },
+        {
+            assignToWorkspace = "2",
+            bundleId = "com.google.antigravity",
+        },
+        {
+            assignToWorkspace = "3",
+            bundleId = "com.brave.Browser",
+        },
+        {
+            bundleId = "com.bitwarden.desktop",
+            layout = "float",
         },
     },
     appTheming = {
@@ -101,20 +134,20 @@ local settings: OmniWMSettings = {
         aboveWindows = false,
         color = {
             alpha = 0.95,
-            blue = 0.969,
-            green = 0.604,
-            red = 0.733,
+            blue = 0.541,
+            green = 0.827,
+            red = 0.651,
         },
         enabled = false,
         inactiveWindowDimming = {
             direction = "dark",
             enabled = true,
-            strength = 0.05,
+            strength = 0.06,
         },
         width = 2,
     },
     clipboard = {
-        historyEnabled = false,
+        historyEnabled = true,
         ignoredTypes = {},
         maxItemBytes = 8388608,
         maxItems = 200,
@@ -124,12 +157,14 @@ local settings: OmniWMSettings = {
         disabledModes = {},
         openExpanded = false,
         searchedModes = {
-            "windows",
             "applications",
+            "windows",
             "commands",
+            "clipboard",
             "files",
+            "menu",
         },
-        unifiedSearch = false,
+        unifiedSearch = true,
     },
     dwindle = {
         defaultSplitRatio = 1,
@@ -156,19 +191,19 @@ local settings: OmniWMSettings = {
     gaps = {
         fullscreenUsesOuterGaps = false,
         outer = {
-            bottom = 6,
-            left = 6,
-            right = 6,
-            top = 6,
+            bottom = 8,
+            left = 8,
+            right = 8,
+            top = 8,
         },
-        size = 8,
+        size = 10,
     },
     general = {
-        animationSpeed = 1,
+        animationSpeed = 1.0,
         animationsEnabled = true,
         defaultLayoutType = "dwindle",
         focusBorderFadeIn = false,
-        focusBorderFadeInDuration = 0.12,
+        focusBorderFadeInDuration = 0.08,
         hotkeysEnabled = true,
         hyperKeyModifiers = "Control+Option+Shift+Command",
         ipcEnabled = true,
@@ -214,11 +249,11 @@ local settings: OmniWMSettings = {
     },
     hotkeys = {
         {
-            binding = "Unassigned",
+            binding = "Option+0",
             id = "toggleScratchpad.1",
         },
         {
-            binding = "Unassigned",
+            binding = "Option+Shift+0",
             id = "assignFocusedWindowToScratchpad.1",
         },
         {
@@ -466,7 +501,7 @@ local settings: OmniWMSettings = {
             id = "focus.right",
         },
         {
-            binding = "Option+Tab",
+            binding = "Option+Backslash",
             id = "focusPrevious",
         },
         {
@@ -1118,7 +1153,7 @@ local settings: OmniWMSettings = {
             id = "overview.closeSelection",
         },
         {
-            binding = "Control+Option+Space",
+            binding = "Option+Space",
             id = "openCommandPalette",
         },
         {
@@ -1130,7 +1165,7 @@ local settings: OmniWMSettings = {
             id = "openCommandPalette.menu",
         },
         {
-            binding = "Unassigned",
+            binding = "Option+V",
             id = "openCommandPalette.clipboard",
         },
         {
@@ -1162,7 +1197,7 @@ local settings: OmniWMSettings = {
             id = "toggleFocusedWindowFloating",
         },
         {
-            binding = "Unassigned",
+            binding = "Option+Q",
             id = "closeFocusedWindow",
         },
         {
@@ -1170,7 +1205,7 @@ local settings: OmniWMSettings = {
             id = "openMenuAnywhere",
         },
         {
-            binding = "Unassigned",
+            binding = "Control+Option+S",
             id = "openSettings",
         },
         {
@@ -1190,7 +1225,7 @@ local settings: OmniWMSettings = {
             id = "toggleInactiveDimming",
         },
         {
-            binding = "Unassigned",
+            binding = "Option+B",
             id = "toggleWorkspaceBarVisibility",
         },
         {
@@ -1206,7 +1241,7 @@ local settings: OmniWMSettings = {
             id = "toggleWorkspaceLayout",
         },
         {
-            binding = "Option+Shift+O",
+            binding = "Option+Tab",
             id = "toggleOverview",
         },
         {
@@ -1351,34 +1386,34 @@ local settings: OmniWMSettings = {
         showFooter = false,
     },
     workspaceBar = {
-        autoHide = true,
+        autoHide = false,
         autoHideHideDelayMilliseconds = 250,
         autoHideRevealDelayMilliseconds = 80,
-        backgroundOpacity = 0.78,
+        backgroundOpacity = 0.95,
         deduplicateAppIcons = true,
-        edgeReveal = true,
-        enabled = true,
+        edgeReveal = false,
+        enabled = false,
         excludedBundleIDs = {},
-        fullWidth = false,
-        fullWidthIgnoresDock = false,
-        fullWidthNotchMode = "rightOfNotch",
-        height = 24,
-        hideEmptyWorkspaces = true,
+        fullWidth = true,
+        fullWidthIgnoresDock = true,
+        fullWidthNotchMode = "moveBelowMenuBar",
+        height = 30,
+        hideEmptyWorkspaces = false,
         hideInNativeFullscreen = true,
-        hoverPreviewsEnabled = false,
+        hoverPreviewsEnabled = true,
         iconOverrides = {},
-        inactiveIconOpacity = 0,
-        notchActiveZoneWidth = 180,
+        inactiveIconOpacity = 0.55,
+        notchActiveZoneWidth = 188,
         notchMode = "moveBelowMenuBar",
         notificationBadgeRefreshIntervalSeconds = 5,
-        notificationBadges = "off",
+        notificationBadges = "dot",
         position = "belowMenuBar",
-        reserveLayoutSpace = false,
+        reserveLayoutSpace = true,
         revealHoldMilliseconds = 150,
         revealModifier = "off",
         showAccentHighlights = true,
-        showFloatingWindows = false,
-        showItemBackgrounds = false,
+        showFloatingWindows = true,
+        showItemBackgrounds = true,
         showLabels = true,
         solidBlackBackground = false,
         systemStatsButton = false,
@@ -1432,42 +1467,6 @@ local settings: OmniWMSettings = {
                 type = "main",
             },
             name = "5",
-        },
-        {
-            displayName = "六",
-            id = "5953F2BF-A378-4266-91B2-287174C4FA4D",
-            layoutType = "default",
-            monitorAssignment = {
-                type = "main",
-            },
-            name = "6",
-        },
-        {
-            displayName = "七",
-            id = "A7D5E104-6985-4516-8ED5-07F144F2A33D",
-            layoutType = "default",
-            monitorAssignment = {
-                type = "main",
-            },
-            name = "7",
-        },
-        {
-            displayName = "八",
-            id = "0E18F6B0-345A-4078-8B21-33641F07A861",
-            layoutType = "default",
-            monitorAssignment = {
-                type = "main",
-            },
-            name = "8",
-        },
-        {
-            displayName = "九",
-            id = "8D4D711C-2B2F-4FEC-86BF-FA952037738A",
-            layoutType = "default",
-            monitorAssignment = {
-                type = "main",
-            },
-            name = "9",
         },
     },
 }

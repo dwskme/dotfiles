@@ -1,0 +1,8 @@
+{
+  "name": "daylight-pastel",
+  "description": "Clean Material 3 light mode with floating islands",
+  "wallpaper": "~/Pictures/Wallpaper/12910.jpg",
+  "mode": "light",
+  "scheme": "scheme-tonal-spot",
+  "barProfile": "islands"
+}

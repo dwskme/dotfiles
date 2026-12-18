@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# riceSpice wallpaper + Material 3 color pipeline (setwall -> matugen -> OmniWM + apps)
+export PATH="/opt/homebrew/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+
+STATE_DIR="$HOME/.config/ricespice"
+STATE_FILE="$STATE_DIR/state.json"
+CACHE_DIR="$HOME/.cache/ricespice"
+WALL_DIR_DEFAULT="$HOME/Pictures/Wallpaper"
+[ -d "$WALL_DIR_DEFAULT" ] || WALL_DIR_DEFAULT="$HOME/Pictures"
+
+mkdir -p "$STATE_DIR" "$CACHE_DIR" "$CACHE_DIR/chrome-theme" \
+         "$HOME/.config/ghostty/themes" "$HOME/.config/zellij/themes" \
+         "$HOME/.config/btop/themes" "$HOME/.config/yazi" \
+         "$HOME/.config/zed/themes" "$HOME/.config/spicetify/Themes/riceSpice"
+
+# Load previous state
+CUR_WALL=""
+CUR_MODE="dark"
+CUR_SCHEME="scheme-tonal-spot"
+if [ -f "$STATE_FILE" ] && command -v jq >/dev/null 2>&1; then
+    CUR_WALL="$(jq -r '.wallpaper // ""' "$STATE_FILE")"
+    CUR_MODE="$(jq -r '.mode // "dark"' "$STATE_FILE")"
+    CUR_SCHEME="$(jq -r '.scheme // "scheme-tonal-spot"' "$STATE_FILE")"
+fi
+
+WALLPAPER=""
+MODE="$CUR_MODE"
+SCHEME="$CUR_SCHEME"
+DO_RANDOM=0
+RANDOM_DIR="$WALL_DIR_DEFAULT"
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --mode|-m)
+            shift
+            if [ "${1:-}" = "toggle" ]; then
+                MODE=$([ "$CUR_MODE" = "dark" ] && echo "light" || echo "dark")
+            else
+                MODE="${1:-dark}"
+            fi
+            ;;
+        --scheme|-t)
+            shift
+            SCHEME="${1:-scheme-tonal-spot}"
+            ;;
+        --random|-r)
+            DO_RANDOM=1
+            if [ -n "${2:-}" ] && [ -d "${2:-}" ]; then
+                shift
+                RANDOM_DIR="$1"
+            fi
+            ;;
+        --help|-h)
+            cat <<EOF
+Usage: wall [IMAGE_PATH] [OPTIONS]
+  (no args)              Launch setwall GPU picker and apply Material 3 theme
+  IMAGE_PATH             Apply specified wallpaper and Material 3 theme
+  -r, --random [DIR]     Pick random wallpaper from DIR (default: ~/Pictures/Wallpaper)
+  -m, --mode MODE        dark | light | toggle
+  -t, --scheme SCHEME    scheme-tonal-spot | scheme-expressive | scheme-vibrant |
+                         scheme-fidelity | scheme-monochrome | scheme-neutral |
+                         scheme-rainbow | scheme-fruit-salad | scheme-content
+EOF
+            exit 0
+            ;;
+        *)
+            if [ -f "$1" ]; then
+                WALLPAPER="$1"
+            fi
+            ;;
+    esac
+    shift || true
+done
+
+if [ "$DO_RANDOM" -eq 1 ]; then
+    WALLPAPER="$(find "$RANDOM_DIR" -maxdepth 2 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null | sort -R | head -n 1 || true)"
+elif [ -z "$WALLPAPER" ]; then
+    if [ "$MODE" != "$CUR_MODE" ] || [ "$SCHEME" != "$CUR_SCHEME" ]; then
+        WALLPAPER="$CUR_WALL"
+    fi
+fi
+
+if [ -z "$WALLPAPER" ]; then
+    if command -v setwall >/dev/null 2>&1; then
+        WALLPAPER="$(setwall --print-only --exit-on-apply "$WALL_DIR_DEFAULT" 2>/dev/null | tail -n 1 || true)"
+    fi
+fi
+
+if [ -z "$WALLPAPER" ] || [ ! -f "$WALLPAPER" ]; then
+    echo "wall: no wallpaper selected or file not found." >&2
+    exit 1
+fi
+
+WALLPAPER="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$WALLPAPER")"
+
+# Persist state
+jq -n --arg w "$WALLPAPER" --arg m "$MODE" --arg s "$SCHEME" \
+    '{wallpaper: $w, mode: $m, scheme: $s}' > "$STATE_FILE"
+
+# 1. Set macOS wallpaper across all desktops
+osascript -e "tell application \"System Events\" to tell every desktop to set picture to \"$WALLPAPER\"" >/dev/null 2>&1 || true
+
+# 2. Sync macOS Dark/Light appearance
+if [ "$MODE" = "dark" ]; then
+    osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' >/dev/null 2>&1 || true
+else
+    osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false' >/dev/null 2>&1 || true
+fi
+
+# 3. Run matugen Material 3 color generation (non-interactive source color 0)
+matugen image "$WALLPAPER" -m "$MODE" -t "$SCHEME" --source-color-index 0 -c "$HOME/.config/matugen/config.toml"
+
+# 4. Sync macOS highlight color & OmniWM border RGB from palette.json
+if [ -f "$CACHE_DIR/palette.json" ] && command -v jq >/dev/null 2>&1; then
+    read -r R G B < <(jq -r '.primary_rgb | "\(.[0]/255) \(.[1]/255) \(.[2]/255)"' "$CACHE_DIR/palette.json")
+    defaults write NSGlobalDomain AppleHighlightColor -string "$R $G $B" >/dev/null 2>&1 || true
+
+    # Update OmniWM active border RGB in settings.luau cleanly
+    SETTINGS="$HOME/.config/omniwm/settings.luau"
+    if [ -f "$SETTINGS" ]; then
+        python3 - "$SETTINGS" "$R" "$G" "$B" <<'PY'
+import re, sys
+path, r, g, b = sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4])
+txt = open(path).read()
+pat = re.compile(r'(borders\s*=\s*\{.*?color\s*=\s*\{[^}]*?blue\s*=\s*)[0-9.]+([^}]*?green\s*=\s*)[0-9.]+([^}]*?red\s*=\s*)[0-9.]+', re.S)
+new_txt, n = pat.subn(lambda m: f"{m.group(1)}{b:.3f}{m.group(2)}{g:.3f}{m.group(3)}{r:.3f}", txt, count=1)
+if n:
+    open(path, "w").write(new_txt)
+PY
+    fi
+fi
+
+# 5. Live-reload OmniWM shell theme (force reload so new colors apply immediately)
+if command -v omniwmctl >/dev/null 2>&1 && omniwmctl ping >/dev/null 2>&1; then
+    omniwmctl shell theme native >/dev/null 2>&1 || true
+    sleep 0.08
+    omniwmctl shell theme ricespice >/dev/null 2>&1 || true
+fi
+
+# 6. Reload Ghostty live if running
+if pgrep -x ghostty >/dev/null 2>&1; then
+    killall -USR2 ghostty >/dev/null 2>&1 || true
+fi
+
+# 7. Sync Vencord / Discord CSS if present
+if [ -d "$HOME/.config/Vencord/settings" ] && [ -f "$CACHE_DIR/discord-ricespice.css" ]; then
+    cp -f "$CACHE_DIR/discord-ricespice.css" "$HOME/.config/Vencord/settings/quickCss.css" 2>/dev/null || true
+fi
+
+# 8. Refresh Spicetify if Spotify is configured
+if command -v spicetify >/dev/null 2>&1 && [ -f "$HOME/.config/spicetify/config-xpui.ini" ]; then
+    spicetify config current_theme riceSpice color_scheme riceSpice >/dev/null 2>&1 || true
+    spicetify refresh -s >/dev/null 2>&1 || true
+fi
+
+echo "riceSpice: applied $(basename "$WALLPAPER") [$MODE / $SCHEME]"

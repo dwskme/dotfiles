@@ -1,28 +1,9 @@
-function reload-theme
-    # Source the new colors
-    source ~/.cache/hellwal/variablesfish.fish
-    
-    # Reload SketchyBar
-    if type -q sketchybar
-        sketchybar --reload
-        echo "✓ SketchyBar reloaded"
+function reload-theme --description "Reload riceSpice Fish and OmniWM theme colors"
+    if test -f ~/.cache/ricespice/colors.fish
+        source ~/.cache/ricespice/colors.fish
     end
-    
-    # Apply GTK theme
-    if type -q apply-gtk-theme
-        apply-gtk-theme
+    if command -q omniwmctl
+        omniwmctl shell theme ricespice >/dev/null 2>&1
     end
-
-    if pgrep -x "wezterm" > /dev/null
-        # Reload WezTerm config
-        wezterm cli reload
-        echo "✓ WezTerm config reloaded"
-    end
-             # Alacritty live reload (if you use it)
-    if test -n "$ALACRITTY_SOCKET"
-        touch ~/.config/alacritty/alacritty.toml
-        echo "✓ Alacritty reloaded"
-    end
-    
-    echo "✓ Theme reloaded"
+    echo "✓ riceSpice theme reloaded"
 end

@@ -1,0 +1,55 @@
+[config]
+reload_apps = false
+caching = false
+
+[templates.omniwm]
+input_path = "~/.config/matugen/templates/omniwm.luau"
+output_path = "~/.config/omniwm/shell/themes/ricespice.luau"
+
+[templates.palette]
+input_path = "~/.config/matugen/templates/palette.json"
+output_path = "~/.cache/ricespice/palette.json"
+
+[templates.ghostty]
+input_path = "~/.config/matugen/templates/ghostty"
+output_path = "~/.config/ghostty/themes/ricespice"
+
+[templates.zellij]
+input_path = "~/.config/matugen/templates/zellij.kdl"
+output_path = "~/.config/zellij/themes/ricespice.kdl"
+
+[templates.fish]
+input_path = "~/.config/matugen/templates/colors.fish"
+output_path = "~/.cache/ricespice/colors.fish"
+
+[templates.btop]
+input_path = "~/.config/matugen/templates/btop.theme"
+output_path = "~/.config/btop/themes/ricespice.theme"
+
+[templates.yazi]
+input_path = "~/.config/matugen/templates/yazi.toml"
+output_path = "~/.config/yazi/theme.toml"
+
+[templates.zed]
+input_path = "~/.config/matugen/templates/zed.json"
+output_path = "~/.config/zed/themes/ricespice.json"
+
+[templates.obsidian]
+input_path = "~/.config/matugen/templates/obsidian.css"
+output_path = "~/.cache/ricespice/obsidian-ricespice.css"
+
+[templates.discord]
+input_path = "~/.config/matugen/templates/discord.css"
+output_path = "~/.cache/ricespice/discord-ricespice.css"
+
+[templates.spicetify]
+input_path = "~/.config/matugen/templates/spicetify-color.ini"
+output_path = "~/.config/spicetify/Themes/riceSpice/color.ini"
+
+[templates.vscode]
+input_path = "~/.config/matugen/templates/vscode.json"
+output_path = "~/.cache/ricespice/vscode-theme.json"
+
+[templates.chrome]
+input_path = "~/.config/matugen/templates/chrome-manifest.json"
+output_path = "~/.cache/ricespice/chrome-theme/manifest.json"
