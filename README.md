@@ -5,8 +5,8 @@ Fast, keyboard-first `end4-pC`-inspired Material Design 3 setup for macOS.
 ## Stack
 | Layer | Tool |
 | :--- | :--- |
-| **Window Manager** | **OmniWM** (Dwindle BSP + Niri toggle, 5 Kanji workspaces `一`–`五`, borderless) |
-| **Top Bar** | **StableBar** (unified non-fullscreen bar with native OmniWM workspaces) |
+| **Window Manager** | **Rift** (Rust, 120Hz spring animations, BSP + Niri scrolling + stack, 5 Kanji workspaces `一`–`五`) |
+| **Top Bar** | **StableBar** (unified non-fullscreen bar with native Rift workspaces) |
 | **Desktop Widgets & GUI** | **`ricespice-desktop`** (native SwiftUI — 8 draggable M3 widgets + Settings/Wallhaven GUI) |
 | **Color Engine** | **`matugen`** (wallpaper → Material 3 palettes for OmniWM, Ghostty, Zellij, Fish, btop, Yazi, Zed, Obsidian, Discord, Spicetify, VS Code, Chrome, macOS) |
 | **Wallpaper Picker** | **`setwall`** (GPU shader picker wrapped by `wall`) |

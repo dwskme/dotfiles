@@ -34,7 +34,7 @@ mkdir -p "$HOME/.local/bin" "$HOME/.config"
 for bin in wall ricespice ricespice-desktop ricespice-macos-tweaks; do
     ln -sfn "$DOTFILES_DIR/.local/bin/$bin" "$HOME/.local/bin/$bin"
 done
-for cfg in matugen ricespice; do
+for cfg in matugen ricespice rift; do
     ln -sfn "$DOTFILES_DIR/.config/$cfg" "$HOME/.config/$cfg"
 done
 
