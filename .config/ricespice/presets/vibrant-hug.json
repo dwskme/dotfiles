@@ -1,0 +1,8 @@
+{
+  "name": "vibrant-hug",
+  "description": "Vibrant Material 3 palette with edge-to-edge hug bar",
+  "wallpaper": "~/Pictures/Wallpaper/125088.jpg",
+  "mode": "dark",
+  "scheme": "scheme-vibrant",
+  "barProfile": "hug"
+}

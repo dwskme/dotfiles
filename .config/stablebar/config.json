@@ -1,0 +1,273 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Seb-GRAF/StableBar/v0.25.0/stablebar.schema.json",
+  "theme": {
+    "id": "sticker"
+  },
+  "bar": {
+    "offset": 0,
+    "belowMenuBar": false,
+    "revealOnHover": [],
+    "hideMenuBar": false,
+    "keepWindowsClear": true,
+    "position": "top",
+    "menuBarRevealDelay": 780,
+    "showOnFullScreen": true
+  },
+  "widgets": [
+    {
+      "id": "workspaces",
+      "position": "left",
+      "type": "workspaces",
+      "workspace": {
+        "showEmpty": true,
+        "windows": false,
+        "focusedWindowStyle": {},
+        "showApps": false,
+        "style": {
+          "show": "label"
+        },
+        "focusedStyle": {
+          "show": "label"
+        }
+      }
+    },
+    {
+      "id": "sound",
+      "type": "audio",
+      "position": "right",
+      "details": true
+    },
+    {
+      "id": "apple",
+      "position": "left",
+      "type": "appleMenu"
+    },
+    {
+      "expandOnHover": true,
+      "id": "app-menu",
+      "position": "left",
+      "type": "appMenu"
+    },
+    {
+      "details": true,
+      "id": "system-monitor",
+      "layout": {
+        "children": [
+          {
+            "type": "row",
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "alignment": "leading",
+                        "role": "key",
+                        "style": {
+                          "fontWeight": "medium",
+                          "minWidth": 36
+                        },
+                        "text": "CPU",
+                        "type": "text"
+                      },
+                      {
+                        "alignment": "trailing",
+                        "field": "text",
+                        "style": {
+                          "minWidth": 37
+                        },
+                        "type": "field"
+                      }
+                    ],
+                    "style": {
+                      "spacing": 0
+                    },
+                    "type": "row"
+                  },
+                  {
+                    "children": [
+                      {
+                        "height": 4,
+                        "role": "meter",
+                        "source": "cpu",
+                        "type": "progress"
+                      }
+                    ],
+                    "style": {
+                      "paddingTop": 2
+                    },
+                    "type": "column"
+                  }
+                ],
+                "style": {
+                  "minWidth": 73,
+                  "spacing": 1
+                },
+                "type": "column"
+              },
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "alignment": "leading",
+                        "role": "key",
+                        "style": {
+                          "fontWeight": "medium",
+                          "minWidth": 36
+                        },
+                        "text": "MEM",
+                        "type": "text"
+                      },
+                      {
+                        "alignment": "trailing",
+                        "children": [
+                          {
+                            "field": "memory",
+                            "type": "field"
+                          },
+                          {
+                            "text": "%",
+                            "type": "text"
+                          }
+                        ],
+                        "style": {
+                          "minWidth": 37,
+                          "spacing": 0
+                        },
+                        "type": "row"
+                      }
+                    ],
+                    "style": {
+                      "spacing": 0
+                    },
+                    "type": "row"
+                  },
+                  {
+                    "children": [
+                      {
+                        "height": 4,
+                        "role": "meter",
+                        "source": "memory",
+                        "type": "progress"
+                      }
+                    ],
+                    "style": {
+                      "paddingTop": 2
+                    },
+                    "type": "column"
+                  }
+                ],
+                "style": {
+                  "minWidth": 73,
+                  "spacing": 1
+                },
+                "type": "column"
+              }
+            ],
+            "style": {
+              "spacing": 14
+            }
+          }
+        ],
+        "type": "row"
+      },
+      "position": "right",
+      "type": "system"
+    },
+    {
+      "details": true,
+      "id": "battery",
+      "position": "right",
+      "type": "battery"
+    },
+    {
+      "details": true,
+      "format": "EEE d MMM  HH:mm",
+      "id": "clock",
+      "layout": null,
+      "position": "right",
+      "type": "clock"
+    },
+    {
+      "id": "menu-bar-items",
+      "position": "right",
+      "type": "menuBarItems"
+    },
+    {
+      "id": "quick-toggles",
+      "position": "right",
+      "type": "quickToggles"
+    },
+    {
+      "id": "widget-bb0cc17a",
+      "position": "left",
+      "type": "agents"
+    }
+  ],
+  "workspaceSource": "rift",
+  "packages": [
+    {
+      "enabled": true,
+      "id": "dev-servers",
+      "settings": {
+        "ports": "3000-9999"
+      },
+      "version": "1.1.1"
+    },
+    {
+      "enabled": true,
+      "id": "ai-usage",
+      "settings": {
+        "antigravity": "Session and week",
+        "antigravityModels": "Gemini",
+        "claude": "Session and week",
+        "claudeAccounts": "",
+        "codex": "Session and week",
+        "layout": "One line",
+        "meters": "Show",
+        "percentages": "Show",
+        "percentagesShow": "What's left",
+        "resetTimes": "Hide",
+        "updates": "Every 5 minutes"
+      },
+      "version": "1.8.0"
+    },
+    {
+      "enabled": false,
+      "id": "now-playing",
+      "settings": {
+        "barLook": "Compact",
+        "barWidth": 160
+      },
+      "version": "2.0.0"
+    }
+  ],
+  "widgetOrder": [
+    "apple",
+    "workspaces",
+    "app-menu",
+    "ai-usage",
+    "widget-bb0cc17a",
+    "dev-servers",
+    "system-monitor",
+    "menu-bar-items",
+    "sound",
+    "clock",
+    "battery",
+    "quick-toggles"
+  ],
+  "widgetOverrides": {
+    "ai-usage": {
+      "position": "left"
+    },
+    "dev-servers": {
+      "position": "right"
+    }
+  },
+  "dropZone": {
+    "shelf": {
+      "pdfQuality": "balanced"
+    }
+  }
+}

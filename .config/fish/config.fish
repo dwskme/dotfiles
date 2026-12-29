@@ -61,3 +61,7 @@ if status is-interactive
         rm -f -- "$tmp"
     end
 end
+
+
+# Added by Antigravity CLI installer
+set -gx PATH "/Users/dwskme/.local/bin" $PATH

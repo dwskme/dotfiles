@@ -1,0 +1,253 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# riceSpice — One-Click Presets, Material 3 Studio & TUI Control Center (Rift + StableBar)
+export PATH="/opt/homebrew/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+
+CONFIG_DIR="$HOME/.config/ricespice"
+PRESETS_DIR="$CONFIG_DIR/presets"
+STATE_FILE="$CONFIG_DIR/state.json"
+mkdir -p "$PRESETS_DIR"
+
+pick_line() {
+    local prompt="$1"
+    if command -v fzf >/dev/null 2>&1; then
+        fzf --prompt="$prompt > " --height=50% --reverse --border
+    elif command -v tv >/dev/null 2>&1; then
+        tv
+    else
+        head -n 1
+    fi
+}
+
+cmd_preset() {
+    local sub="${1:-list}"
+    shift || true
+    case "$sub" in
+        list)
+            for f in "$PRESETS_DIR"/*.json; do
+                [ -f "$f" ] || continue
+                local name desc mode scheme
+                name="$(basename "$f" .json)"
+                desc="$(jq -r '.description // ""' "$f")"
+                mode="$(jq -r '.mode // "dark"' "$f")"
+                scheme="$(jq -r '.scheme // "scheme-tonal-spot"' "$f")"
+                printf "%-20s [%-5s | %-18s] %s\n" "$name" "$mode" "$scheme" "$desc"
+            done
+            ;;
+        save)
+            local name="${1:-}"
+            local desc="${2:-Custom riceSpice preset}"
+            if [ -z "$name" ]; then
+                echo "Usage: ricespice preset save <name> [description]" >&2
+                exit 1
+            fi
+            local w m s
+            w="$(jq -r '.wallpaper // ""' "$STATE_FILE" 2>/dev/null || echo "")"
+            m="$(jq -r '.mode // "dark"' "$STATE_FILE" 2>/dev/null || echo "dark")"
+            s="$(jq -r '.scheme // "scheme-tonal-spot"' "$STATE_FILE" 2>/dev/null || echo "scheme-tonal-spot")"
+            jq -n --arg name "$name" --arg desc "$desc" --arg w "$w" --arg m "$m" --arg s "$s" \
+                '{name: $name, description: $desc, wallpaper: $w, mode: $m, scheme: $s}' \
+                > "$PRESETS_DIR/$name.json"
+            echo "riceSpice: saved preset '$name' -> $PRESETS_DIR/$name.json"
+            ;;
+        apply)
+            local name="${1:-}"
+            if [ -z "$name" ]; then
+                name="$(cmd_preset list | pick_line "Preset" | awk '{print $1}')"
+                [ -z "$name" ] && exit 0
+            fi
+            local file="$PRESETS_DIR/$name.json"
+            if [ ! -f "$file" ]; then
+                echo "riceSpice: preset '$name' not found in $PRESETS_DIR" >&2
+                exit 1
+            fi
+            local w m s
+            w="$(jq -r '.wallpaper // ""' "$file")"
+            w="${w/#\~/$HOME}"
+            m="$(jq -r '.mode // "dark"' "$file")"
+            s="$(jq -r '.scheme // "scheme-tonal-spot"' "$file")"
+            if [ -n "$w" ] && [ -f "$w" ]; then
+                wall "$w" --mode "$m" --scheme "$s"
+            else
+                wall --mode "$m" --scheme "$s"
+            fi
+            echo "riceSpice: applied preset '$name' ($m / $s)"
+            ;;
+        delete)
+            local name="${1:-}"
+            [ -n "$name" ] && rm -f "$PRESETS_DIR/$name.json" && echo "riceSpice: deleted preset '$name'"
+            ;;
+        *)
+            echo "Usage: ricespice preset [list|save <name>|apply <name>|delete <name>]"
+            exit 1
+            ;;
+    esac
+}
+
+cmd_keys() {
+    cat <<'EOF' | pick_line "Rift Keybinds" >/dev/null || true
+Option + 1..5           Switch workspace (一–五)
+Option + Shift + 1..5   Move window to workspace
+Option + H / J / K / L  Focus window (left / down / up / right)
+Option + Shift + HJKL   Move window tile
+Option + Q              Close focused window
+Option + F              Fullscreen (edge-to-edge below StableBar)
+Option + Shift + F      Fullscreen within gaps
+Option + Shift + Space  Toggle floating window (centered)
+Option + E              Toggle split orientation
+Option + Shift + B      Balance window sizes
+Option + - / =          Shrink / Grow focused window
+Option + Tab            Rift Overview (Mission Control)
+Option + \              Switch to last workspace
+Option + Z              Toggle Rift on current space
+Ctrl + Option + 1..4    Layout: BSP / Scrolling / Master-Stack / Stack
+Option + Enter          Launch Ghostty
+Option + W              Pick wallpaper (wall)
+Option + ,              Open riceSpice Settings GUI
+EOF
+}
+
+cmd_widgets() {
+    local sub="${1:-status}"
+    local bin="$HOME/.local/bin/ricespice-desktop"
+    case "$sub" in
+        on|start)
+            if pgrep -x ricespice-desktop >/dev/null 2>&1; then
+                echo "riceSpice: desktop widgets already running."
+            else
+                nohup "$bin" >/dev/null 2>&1 &
+                disown
+                echo "riceSpice: desktop widgets started."
+            fi
+            ;;
+        off|stop)
+            pkill -x ricespice-desktop >/dev/null 2>&1 || true
+            echo "riceSpice: desktop widgets stopped."
+            ;;
+        restart)
+            pkill -x ricespice-desktop >/dev/null 2>&1 || true
+            sleep 0.3
+            nohup "$bin" >/dev/null 2>&1 &
+            disown
+            echo "riceSpice: desktop widgets restarted."
+            ;;
+        toggle)
+            if pgrep -x ricespice-desktop >/dev/null 2>&1; then
+                cmd_widgets off
+            else
+                cmd_widgets on
+            fi
+            ;;
+        status)
+            if pgrep -x ricespice-desktop >/dev/null 2>&1; then
+                echo "riceSpice: desktop widgets running (PID $(pgrep -x ricespice-desktop | head -n 1))"
+            else
+                echo "riceSpice: desktop widgets stopped"
+            fi
+            ;;
+        *)
+            echo "Usage: ricespice widgets [on|off|toggle|restart|status]"
+            exit 1
+            ;;
+    esac
+}
+
+cmd_doctor() {
+    echo "=== riceSpice Doctor ==="
+    local ok=1
+    for bin in rift rift-cli setwall matugen jq stow nowplaying-cli; do
+        if command -v "$bin" >/dev/null 2>&1; then
+            echo "  [OK] $bin ($(command -v "$bin"))"
+        else
+            echo "  [FAIL] $bin missing"
+            ok=0
+        fi
+    done
+    if [ -d "/Applications/Ghostty.app" ]; then
+        echo "  [OK] Ghostty.app"
+    else
+        echo "  [FAIL] Ghostty.app missing"
+        ok=0
+    fi
+    if [ -d "/Applications/StableBar.app" ]; then
+        if pgrep -x StableBar >/dev/null 2>&1; then
+            echo "  [OK] StableBar.app running"
+        else
+            echo "  [WARN] StableBar.app installed but not running"
+        fi
+    else
+        echo "  [FAIL] StableBar.app missing"
+        ok=0
+    fi
+    if pgrep -x ricespice-desktop >/dev/null 2>&1; then
+        echo "  [OK] ricespice-desktop running"
+    else
+        echo "  [WARN] ricespice-desktop not running (run: ricespice widgets on)"
+    fi
+    if rift-cli query displays >/dev/null 2>&1; then
+        echo "  [OK] Rift IPC responding"
+    else
+        echo "  [FAIL] Rift IPC not responding (check: brew services start acsandmann/tap/rift)"
+        ok=0
+    fi
+    for f in "$HOME/.cache/ricespice/palette.json" "$HOME/.config/ghostty/themes/ricespice" "$HOME/.config/zellij/themes/ricespice.kdl"; do
+        if [ -s "$f" ]; then
+            echo "  [OK] $f"
+        else
+            echo "  [WARN] $f not generated yet (run: wall --random)"
+        fi
+    done
+    [ "$ok" -eq 1 ] && echo "=== ALL CHECKS PASSED ===" || exit 1
+}
+
+cmd_tui() {
+    local choice
+    choice="$(printf '%s\n' \
+        "settings Open riceSpice Settings & Wallhaven GUI" \
+        "preset   Apply a 1-click preset" \
+        "wall     Pick wallpaper (setwall GPU picker)" \
+        "random   Random wallpaper + M3 theme" \
+        "mode     Toggle Dark / Light mode" \
+        "scheme   Switch Material 3 color scheme" \
+        "widgets  Toggle desktop widgets on / off" \
+        "keys     Search Rift Option keybindings" \
+        "doctor   Run riceSpice health check" | pick_line "riceSpice" | awk '{print $1}')"
+    [ -z "$choice" ] && exit 0
+    case "$choice" in
+        settings) "$0" settings ;;
+        preset) cmd_preset apply ;;
+        wall) wall ;;
+        random) wall --random ;;
+        mode) wall --mode toggle ;;
+        scheme)
+            local s
+            s="$(printf '%s\n' scheme-tonal-spot scheme-expressive scheme-vibrant scheme-fidelity scheme-monochrome scheme-neutral scheme-rainbow scheme-fruit-salad scheme-content | pick_line "M3 Scheme")"
+            [ -n "$s" ] && wall --scheme "$s"
+            ;;
+        widgets) cmd_widgets toggle ;;
+        keys) cmd_keys ;;
+        doctor) cmd_doctor ;;
+    esac
+}
+
+case "${1:-tui}" in
+    tui) cmd_tui ;;
+    preset) shift; cmd_preset "$@" ;;
+    scheme) shift; wall --scheme "${1:-scheme-tonal-spot}" ;;
+    mode) shift; wall --mode "${1:-toggle}" ;;
+    keys) cmd_keys ;;
+    widgets) shift; cmd_widgets "$@" ;;
+    settings)
+        if ! pgrep -x ricespice-desktop >/dev/null 2>&1; then
+            cmd_widgets on
+            sleep 0.4
+        fi
+        pkill -USR1 -x ricespice-desktop >/dev/null 2>&1 || true
+        ;;
+    doctor) cmd_doctor ;;
+    *)
+        echo "Usage: ricespice [tui|preset|scheme|mode|keys|widgets|settings|doctor]"
+        exit 1
+        ;;
+esac

@@ -1,0 +1,5 @@
+.DS_Store
+.local/bin/ricespice-desktop
+.config/ricespice/layout.json
+.config/ricespice/todos.json
+.config/ricespice/state.json

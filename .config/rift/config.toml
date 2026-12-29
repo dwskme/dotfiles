@@ -1,0 +1,167 @@
+# riceSpice Rift Configuration (Rust, 120Hz Spring Animations, BSP + Scrolling)
+
+[settings]
+animate = true
+animation_duration = 0.16
+animation_fps = 0.0
+animation_easing = "spring"
+default_disable = false
+
+focus_follows_mouse = false
+mouse_follows_focus = false
+mouse_hides_on_focus = false
+auto_switch_workspace_on_activation = true
+auto_focus_blacklist = [
+    "com.apple.dock",
+    "com.apple.systemuiserver",
+    "com.apple.SecurityAgent",
+    "com.raycast.macos",
+    "com.apple.Spotlight",
+]
+run_on_start = []
+hot_reload = true
+
+[settings.layout]
+mode = "bsp"
+window_insertion_point = "next_to_selection"
+exit_fullscreen_on_move_focus = false
+
+[settings.layout.bsp]
+split_by_aspect_ratio = true
+
+[settings.layout.scrolling]
+column_width_ratio = 0.7
+preserve_window_sizes = true
+expand_single_column = true
+min_column_width_ratio = 0.3
+max_column_width_ratio = 0.9
+alignment = "center"
+focus_navigation_style = "niri"
+
+[settings.layout.gaps.outer]
+top = 8
+left = 8
+bottom = 8
+right = 8
+
+[settings.layout.gaps.inner]
+horizontal = 10
+vertical = 10
+
+[settings.ui.mission_control]
+enabled = true
+activate_on_hotkey_release = false
+prevent_wrapping = false
+show_empty_workspaces = true
+
+[settings.ui.menu_bar]
+enabled = false
+
+[settings.ui.stack_line]
+enabled = true
+hover = "hover"
+horiz_placement = "top"
+vert_placement = "left"
+thickness = 24.0
+spacing = 4.0
+
+[settings.gestures]
+enabled = true
+consume_dock_swipe = true
+invert_horizontal_swipe = false
+swipe_vertical_tolerance = 0.4
+skip_empty = false
+fingers = 3
+distance_pct = 0.08
+haptics_enabled = false
+
+[settings.drag_drop]
+enabled = true
+modifier = "fn"
+action1 = "move"
+action2 = "resize"
+drop_action = "swap"
+drop_zone_fraction = 0.25
+preview = true
+
+[virtual_workspaces]
+mode = "per_display"
+enabled = true
+default_workspace_count = 5
+auto_assign_windows = true
+preserve_focus_per_workspace = true
+restore_windows_to_active_workspace = false
+workspace_auto_back_and_forth = false
+switch_back_when_empty = false
+prevent_wrapping = false
+reapply_app_rules_on_title_change = false
+workspace_rules = []
+workspace_names = ["一", "二", "三", "四", "五"]
+
+app_rules = [
+    { app_id = "com.mitchellh.ghostty", workspace = 0 },
+    { app_id = "com.google.antigravity", workspace = 1 },
+    { app_id = "dev.zed.Zed", workspace = 1 },
+    { app_id = "com.google.Chrome", workspace = 2 },
+    { app_id = "com.brave.Browser", workspace = 2 },
+    { app_id = "com.spotify.client", workspace = 3 },
+    { app_id = "com.hnc.Discord", workspace = 3 },
+    { app_id = "com.apple.systempreferences", floating = true },
+    { app_id = "com.apple.calculator", floating = true },
+    { app_id = "com.apple.ArchiveUtility", floating = true },
+    { app_id = "cc.ffitch.shottr", floating = true },
+    { app_id = "com.bitwarden.desktop", floating = true },
+    { is_resizable = false, floating = true },
+]
+
+[modifier_combinations]
+comb1 = "Alt + Shift"
+
+[keys]
+# Workspaces (一–五)
+"Alt + 1" = { switch_to_workspace = 0 }
+"Alt + 2" = { switch_to_workspace = 1 }
+"Alt + 3" = { switch_to_workspace = 2 }
+"Alt + 4" = { switch_to_workspace = 3 }
+"Alt + 5" = { switch_to_workspace = 4 }
+
+"comb1 + 1" = { move_window_to_workspace = 0 }
+"comb1 + 2" = { move_window_to_workspace = 1 }
+"comb1 + 3" = { move_window_to_workspace = 2 }
+"comb1 + 4" = { move_window_to_workspace = 3 }
+"comb1 + 5" = { move_window_to_workspace = 4 }
+
+# Focus & Move
+"Alt + H" = { move_focus = "left" }
+"Alt + J" = { move_focus = "down" }
+"Alt + K" = { move_focus = "up" }
+"Alt + L" = { move_focus = "right" }
+
+"comb1 + H" = { move_node = "left" }
+"comb1 + J" = { move_node = "down" }
+"comb1 + K" = { move_node = "up" }
+"comb1 + L" = { move_node = "right" }
+
+# Window actions
+"Alt + Q" = "close_window"
+"Alt + F" = "toggle_fullscreen"
+"Alt + Shift + F" = "toggle_fullscreen_within_gaps"
+"Alt + Shift + Space" = { toggle_window_floating = { center = true } }
+"Alt + E" = "toggle_orientation"
+"Alt + Shift + B" = "balance"
+"Alt + Minus" = { resize_window_shrink = "smart" }
+"Alt + Equal" = { resize_window_grow = "smart" }
+"Alt + Tab" = "show_mission_control_all"
+"Alt + Backslash" = "switch_to_last_workspace"
+"Alt + Z" = "toggle_space_activated"
+
+# Per-workspace layout switching
+"Alt + Ctrl + 1" = { set_workspace_layout = { mode = "bsp" } }
+"Alt + Ctrl + 2" = { set_workspace_layout = { mode = "scrolling" } }
+"Alt + Ctrl + 3" = { set_workspace_layout = { mode = "master_stack" } }
+"Alt + Ctrl + 4" = { set_workspace_layout = { mode = "stack" } }
+
+# Quick launchers
+"Alt + Enter" = { exec = ["/bin/bash", "-c", "open -a Ghostty"] }
+"Alt + W" = { exec = ["/bin/bash", "-c", "~/.local/bin/wall"] }
+"Alt + Comma" = { exec = ["/bin/bash", "-c", "~/.local/bin/ricespice settings"] }

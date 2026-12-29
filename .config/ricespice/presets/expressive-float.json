@@ -1,0 +1,8 @@
+{
+  "name": "expressive-float",
+  "description": "Material 3 Expressive with floating glass bar",
+  "wallpaper": "~/Pictures/Wallpaper/124542.jpg",
+  "mode": "dark",
+  "scheme": "scheme-expressive",
+  "barProfile": "float"
+}

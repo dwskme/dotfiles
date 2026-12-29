@@ -1,5 +1,5 @@
 // Zellij — clean unixporn config (compact, frameless, mouse + keyboard friendly)
-theme "wallust"
+theme "ricespice"
 default_layout "compact"
 pane_frames false
 simplified_ui true
