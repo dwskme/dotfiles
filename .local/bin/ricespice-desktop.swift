@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import ImageIO
+import UniformTypeIdentifiers
 import Darwin
 
 // MARK: - Material 3 Palette
@@ -47,6 +48,26 @@ extension Color {
         let g = Double((n >> 8) & 0xFF) / 255.0
         let b = Double(n & 0xFF) / 255.0
         self.init(.sRGB, red: r, green: g, blue: b, opacity: alpha)
+    }
+}
+
+// MARK: - Native Frosted Glass (Composited by WindowServer at 120Hz)
+struct VisualEffectBlur: NSViewRepresentable {
+    var material: NSVisualEffectView.Material = .hudWindow
+    var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = material
+        v.blendingMode = blendingMode
+        v.state = .active
+        v.isEmphasized = false
+        return v
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        nsView.material = material
+        nsView.blendingMode = blendingMode
     }
 }
 
@@ -159,7 +180,7 @@ struct AnyWidgetShape: Shape {
     }
 }
 
-// MARK: - Layout & Models
+// MARK: - Layout & Models (Backward-Compatible Decoding)
 struct PointData: Codable { var x: CGFloat; var y: CGFloat }
 
 struct DesktopLayout: Codable {
@@ -171,6 +192,32 @@ struct DesktopLayout: Codable {
     var clockShape: WidgetShapeKind = .cookie
     var cutoutShape: WidgetShapeKind = .flower
     var customCutoutPath: String = ""
+    var locked: Bool = false
+    var useGlass: Bool = true
+    var glassOpacity: Double = 0.72
+    var widgetScale: Double = 1.0
+    var fullCalendar: Bool = true
+    var clockQuote: String = "Keep 'er steady!"
+    var worldZones: [String] = ["Asia/Tokyo", "Europe/London", "America/New_York"]
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = DesktopLayout()
+        positions = try c.decodeIfPresent([String: PointData].self, forKey: .positions) ?? d.positions
+        enabled = try c.decodeIfPresent([String: Bool].self, forKey: .enabled) ?? d.enabled
+        clockShape = try c.decodeIfPresent(WidgetShapeKind.self, forKey: .clockShape) ?? d.clockShape
+        cutoutShape = try c.decodeIfPresent(WidgetShapeKind.self, forKey: .cutoutShape) ?? d.cutoutShape
+        customCutoutPath = try c.decodeIfPresent(String.self, forKey: .customCutoutPath) ?? d.customCutoutPath
+        locked = try c.decodeIfPresent(Bool.self, forKey: .locked) ?? d.locked
+        useGlass = try c.decodeIfPresent(Bool.self, forKey: .useGlass) ?? d.useGlass
+        glassOpacity = try c.decodeIfPresent(Double.self, forKey: .glassOpacity) ?? d.glassOpacity
+        widgetScale = try c.decodeIfPresent(Double.self, forKey: .widgetScale) ?? d.widgetScale
+        fullCalendar = try c.decodeIfPresent(Bool.self, forKey: .fullCalendar) ?? d.fullCalendar
+        clockQuote = try c.decodeIfPresent(String.self, forKey: .clockQuote) ?? d.clockQuote
+        worldZones = try c.decodeIfPresent([String].self, forKey: .worldZones) ?? d.worldZones
+    }
 
     static let path = NSString(string: "~/.config/ricespice/layout.json").expandingTildeInPath
     static func load() -> DesktopLayout {
@@ -199,6 +246,18 @@ func runShellAsync(_ cmd: String) {
     }
 }
 
+func formatTime(_ sec: Double) -> String {
+    guard sec.isFinite && sec > 0 else { return "0:00" }
+    let s = Int(sec)
+    return String(format: "%d:%02d", s / 60, s % 60)
+}
+
+func shortCity(for tzId: String) -> String {
+    let raw = tzId.split(separator: "/").last.map(String.init) ?? tzId
+    let clean = raw.replacingOccurrences(of: "_", with: " ")
+    return clean == "New York" ? "NY" : (clean == "San Francisco" ? "SF" : (clean == "Los Angeles" ? "LA" : clean))
+}
+
 // MARK: - Isolated Stores (Zero Unnecessary Re-Renders)
 final class ThemeStore: ObservableObject {
     @Published var palette: M3Palette = M3Palette.load()
@@ -211,6 +270,7 @@ final class ThemeStore: ObservableObject {
     private let statePath = NSString(string: "~/.config/ricespice/state.json").expandingTildeInPath
     private var lastMtime: Date = .distantPast
     var onLayoutChange: (() -> Void)?
+    var onLockChange: (() -> Void)?
     var onOpenSettings: (() -> Void)?
 
     init() {
@@ -251,10 +311,18 @@ final class ThemeStore: ObservableObject {
         if w != currentWallpaper { currentWallpaper = w }
     }
 
-    func setWidgetEnabled(_ key: String, _ on: Bool) { layout.enabled[key] = on; layout.save(); onLayoutChange?() }
-    func cycleClockShape() { layout.clockShape = layout.clockShape.next(); layout.save() }
-    func cycleCutoutShape() { layout.cutoutShape = layout.cutoutShape.next(); layout.save() }
-    func resetLayout() { layout.positions = [:]; layout.save(); onLayoutChange?() }
+    func updateLayout(_ mutate: (inout DesktopLayout) -> Void, rebuild: Bool = false) {
+        mutate(&layout)
+        layout.save()
+        if rebuild { onLayoutChange?() }
+    }
+
+    func setWidgetEnabled(_ key: String, _ on: Bool) { updateLayout({ $0.enabled[key] = on }, rebuild: true) }
+    func setLocked(_ locked: Bool) { updateLayout({ $0.locked = locked }); onLockChange?() }
+    func cycleClockShape() { updateLayout { $0.clockShape = $0.clockShape.next() } }
+    func cycleCutoutShape() { updateLayout { $0.cutoutShape = $0.cutoutShape.next() } }
+    func toggleFullCalendar() { updateLayout({ $0.fullCalendar.toggle() }, rebuild: true) }
+    func resetLayout() { updateLayout({ $0.positions = [:] }, rebuild: true) }
 }
 
 final class ClockStore: ObservableObject {
@@ -263,9 +331,11 @@ final class ClockStore: ObservableObject {
     @Published var day: Int = 1
     @Published var monthTitle: String = ""
     @Published var weekDays: [Int] = []
+    @Published var monthRows: [[Int]] = []
     @Published var now: Date = Date()
     private let monthFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "MMMM yyyy"; return f }()
     private var lastMinute: Int = -1
+    private var lastDay: Int = -1
 
     init() {
         update(force: true)
@@ -281,9 +351,29 @@ final class ClockStore: ObservableObject {
         now = d
         hour = Double(cal.component(.hour, from: d) % 12)
         minute = Double(m)
-        day = cal.component(.day, from: d)
-        monthTitle = monthFmt.string(from: d)
-        weekDays = (-3...3).compactMap { cal.date(byAdding: .day, value: $0, to: d) }.map { cal.component(.day, from: $0) }
+        let curDay = cal.component(.day, from: d)
+        if force || curDay != lastDay {
+            lastDay = curDay
+            day = curDay
+            monthTitle = monthFmt.string(from: d)
+            weekDays = (-3...3).compactMap { cal.date(byAdding: .day, value: $0, to: d) }.map { cal.component(.day, from: $0) }
+            monthRows = Self.computeMonthRows(for: d, calendar: cal)
+        }
+    }
+
+    private static func computeMonthRows(for date: Date, calendar cal: Calendar) -> [[Int]] {
+        guard let monthStart = cal.date(from: cal.dateComponents([.year, .month], from: date)),
+              let dayRange = cal.range(of: .day, in: .month, for: monthStart) else { return [] }
+        let weekday = cal.component(.weekday, from: monthStart) // 1=Sun, 2=Mon...7=Sat
+        let leadingBlanks = (weekday + 5) % 7 // Monday-first offset
+        var cells = Array(repeating: 0, count: leadingBlanks)
+        cells.append(contentsOf: dayRange)
+        while cells.count % 7 != 0 { cells.append(0) }
+        var rows: [[Int]] = []
+        for i in stride(from: 0, to: cells.count, by: 7) {
+            rows.append(Array(cells[i..<i+7]))
+        }
+        return rows
     }
 }
 
@@ -357,6 +447,7 @@ final class StatsStore: ObservableObject {
 final class MediaStore: ObservableObject {
     @Published var media = NowPlayingInfo()
     @Published var lyrics: [LyricLine] = []
+    @Published var artwork: NSImage? = nil
     private var lastKey = ""
 
     init() {
@@ -387,11 +478,49 @@ final class MediaStore: ObservableObject {
                 guard let self else { return }
                 if info != self.media { self.media = info }
                 let key = "\(info.artist)|\(info.title)"
-                if !info.title.isEmpty && key != self.lastKey {
+                if info.title.isEmpty {
+                    if self.lastKey != "" {
+                        self.lastKey = ""
+                        self.artwork = nil
+                        self.lyrics = []
+                    }
+                } else if key != self.lastKey {
                     self.lastKey = key
                     self.fetchLyrics(title: info.title, artist: info.artist)
+                    self.fetchArtwork()
                 }
             }
+        }
+    }
+
+    private func fetchArtwork() {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/nowplaying-cli")
+            proc.arguments = ["get", "artworkData"]
+            let pipe = Pipe()
+            proc.standardOutput = pipe
+            proc.standardError = Pipe()
+            guard (try? proc.run()) != nil else { return }
+            proc.waitUntilExit()
+            let raw = (String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !raw.isEmpty, raw != "null",
+                  let data = Data(base64Encoded: raw, options: .ignoreUnknownCharacters) else {
+                DispatchQueue.main.async { self?.artwork = nil }
+                return
+            }
+            var decoded: NSImage? = nil
+            let opts: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 160,
+                kCGImageSourceShouldCacheImmediately: true,
+            ]
+            if let src = CGImageSourceCreateWithData(data as CFData, nil),
+               let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) {
+                decoded = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+            }
+            DispatchQueue.main.async { self?.artwork = decoded }
         }
     }
 
@@ -428,8 +557,8 @@ final class TodoStore: ObservableObject {
         } else {
             todos = [
                 TodoItem(text: "Try wall to switch wallpaper", done: false),
-                TodoItem(text: "Click gear icon for Settings", done: false),
-                TodoItem(text: "Drag any widget anywhere", done: false),
+                TodoItem(text: "Right-click any widget to customize", done: false),
+                TodoItem(text: "Lock positions in Settings → Widgets", done: false),
             ]
             save()
         }
@@ -498,19 +627,56 @@ final class SettingsStore: ObservableObject {
     }
 }
 
-// MARK: - Lightweight M3 Card (No Heavy Offscreen Blur/Shadow)
+// MARK: - Frosted Liquid-Glass M3 Card + Context Menu
 struct M3Card<Content: View>: View {
-    let p: M3Palette
+    @ObservedObject var theme: ThemeStore
     var radius: CGFloat = 22
     @ViewBuilder let content: Content
+
     var body: some View {
+        let p = theme.palette
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
             .padding(14)
             .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Color(hex: p.surface, alpha: 0.92))
-                    .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Color(hex: p.outline_variant, alpha: 0.6), lineWidth: 1))
+                ZStack {
+                    if theme.layout.useGlass {
+                        VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow)
+                    }
+                    shape.fill(Color(hex: p.surface, alpha: theme.layout.useGlass ? theme.layout.glassOpacity : 0.94))
+                }
+                .clipShape(shape)
+                .overlay(
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.22), Color(hex: p.outline_variant, alpha: 0.45)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.9
+                    )
+                )
             )
+    }
+}
+
+struct WidgetContextMenu: ViewModifier {
+    let id: String
+    @ObservedObject var theme: ThemeStore
+    func body(content: Content) -> some View {
+        content.contextMenu {
+            Button("riceSpice Settings…") { theme.onOpenSettings?() }
+            Button(theme.layout.locked ? "Unlock Positions" : "Lock Positions") { theme.setLocked(!theme.layout.locked) }
+            Divider()
+            Button("Hide This Widget") { theme.setWidgetEnabled(id, false) }
+            Button("Reset Layout") { theme.resetLayout() }
+        }
+    }
+}
+
+extension View {
+    func widgetMenu(id: String, theme: ThemeStore) -> some View {
+        modifier(WidgetContextMenu(id: id, theme: theme))
     }
 }
 
@@ -523,8 +689,8 @@ struct ClockWidgetView: View {
         VStack(spacing: 8) {
             ZStack {
                 AnyWidgetShape(kind: theme.layout.clockShape)
-                    .fill(Color(hex: p.primary_container, alpha: 0.94))
-                    .overlay(AnyWidgetShape(kind: theme.layout.clockShape).stroke(Color(hex: p.outline_variant, alpha: 0.6), lineWidth: 1.5))
+                    .fill(Color(hex: p.primary_container, alpha: theme.layout.useGlass ? max(0.75, theme.layout.glassOpacity) : 0.95))
+                    .overlay(AnyWidgetShape(kind: theme.layout.clockShape).stroke(Color.white.opacity(0.18), lineWidth: 1.2))
                     .frame(width: 172, height: 172)
                 Text("12").font(.system(size: 24, weight: .black, design: .rounded)).foregroundColor(Color(hex: p.on_primary_container, alpha: 0.24)).offset(y: -46)
                 Text("3").font(.system(size: 24, weight: .black, design: .rounded)).foregroundColor(Color(hex: p.on_primary_container, alpha: 0.24)).offset(x: 48)
@@ -541,13 +707,22 @@ struct ClockWidgetView: View {
                     .offset(x: 60, y: 56)
             }
             .onTapGesture { theme.cycleClockShape() }
-            Text("Keep 'er steady!")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundColor(Color(hex: p.on_surface))
-                .padding(.horizontal, 12).padding(.vertical, 5)
-                .background(Capsule().fill(Color(hex: p.surface_high, alpha: 0.94)))
+            if !theme.layout.clockQuote.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(theme.layout.clockQuote)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundColor(Color(hex: p.on_surface))
+                    .padding(.horizontal, 12).padding(.vertical, 5)
+                    .background(
+                        ZStack {
+                            if theme.layout.useGlass { VisualEffectBlur() }
+                            Capsule().fill(Color(hex: p.surface_high, alpha: theme.layout.useGlass ? theme.layout.glassOpacity : 0.94))
+                        }
+                        .clipShape(Capsule())
+                    )
+            }
         }
         .frame(width: 196, height: 216)
+        .widgetMenu(id: "clock", theme: theme)
     }
 }
 
@@ -561,12 +736,18 @@ struct MediaWidgetView: View {
     }
     var body: some View {
         let p = theme.palette
-        M3Card(p: p) {
+        M3Card(theme: theme) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: p.secondary_container)).frame(width: 46, height: 46)
-                        Image(systemName: media.media.playing ? "waveform" : "music.note").font(.system(size: 19, weight: .semibold)).foregroundColor(Color(hex: p.on_secondary_container))
+                        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: p.secondary_container)).frame(width: 48, height: 48)
+                        if let art = media.artwork {
+                            Image(nsImage: art).resizable().scaledToFill()
+                                .frame(width: 48, height: 48)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        } else {
+                            Image(systemName: media.media.playing ? "waveform" : "music.note").font(.system(size: 19, weight: .semibold)).foregroundColor(Color(hex: p.on_secondary_container))
+                        }
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(media.media.title.isEmpty ? "Nothing Playing" : media.media.title).font(.system(size: 14, weight: .bold, design: .rounded)).foregroundColor(Color(hex: p.on_surface)).lineLimit(1)
@@ -585,12 +766,21 @@ struct MediaWidgetView: View {
                     }
                 }
                 if media.media.duration > 0 {
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color(hex: p.surface_highest)).frame(height: 5)
-                            Capsule().fill(Color(hex: p.primary)).frame(width: max(6, geo.size.width * CGFloat(min(1, media.media.elapsed / media.media.duration))), height: 5)
+                    VStack(spacing: 4) {
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color(hex: p.surface_highest)).frame(height: 5)
+                                Capsule().fill(Color(hex: p.primary)).frame(width: max(6, geo.size.width * CGFloat(min(1, media.media.elapsed / media.media.duration))), height: 5)
+                            }
+                        }.frame(height: 5)
+                        HStack {
+                            Text(formatTime(media.media.elapsed))
+                            Spacer()
+                            Text(formatTime(media.media.duration))
                         }
-                    }.frame(height: 5)
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundColor(Color(hex: p.outline))
+                    }
                 }
                 HStack(spacing: 18) {
                     Spacer()
@@ -606,6 +796,7 @@ struct MediaWidgetView: View {
             }
         }
         .frame(width: 276)
+        .widgetMenu(id: "media", theme: theme)
     }
 }
 
@@ -614,7 +805,7 @@ struct ProfileWidgetView: View {
     @ObservedObject var stats: StatsStore
     var body: some View {
         let p = theme.palette
-        M3Card(p: p) {
+        M3Card(theme: theme) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     ZStack {
@@ -642,6 +833,7 @@ struct ProfileWidgetView: View {
             }
         }
         .frame(width: 260)
+        .widgetMenu(id: "profile", theme: theme)
     }
 }
 
@@ -657,15 +849,24 @@ struct StatsWidgetView: View {
         }
         .frame(width: 276)
         .onTapGesture { runShellAsync("open -a 'Activity Monitor'") }
+        .widgetMenu(id: "stats", theme: theme)
     }
     private func tile(_ label: String, _ value: String, _ icon: String, _ bg: String, _ fg: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return VStack(alignment: .leading, spacing: 5) {
             HStack { Spacer(); Image(systemName: icon).font(.system(size: 12, weight: .bold)).foregroundColor(Color(hex: fg)) }
             Text(value).font(.system(size: 18, weight: .bold, design: .rounded)).foregroundColor(Color(hex: fg))
             Text(label).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundColor(Color(hex: fg, alpha: 0.8))
         }
         .padding(11).frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: bg, alpha: 0.94)))
+        .background(
+            ZStack {
+                if theme.layout.useGlass { VisualEffectBlur() }
+                shape.fill(Color(hex: bg, alpha: theme.layout.useGlass ? max(0.68, theme.layout.glassOpacity) : 0.94))
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8))
+        )
     }
 }
 
@@ -686,20 +887,24 @@ struct CutoutWidgetView: View {
         }
         .onTapGesture { theme.cycleCutoutShape() }
         .frame(width: 176, height: 176)
+        .widgetMenu(id: "cutout", theme: theme)
     }
 }
 
 struct WorldClockWidgetView: View {
     @ObservedObject var theme: ThemeStore
     @ObservedObject var clock: ClockStore
-    private let zones = [("Tokyo", "Asia/Tokyo"), ("London", "Europe/London"), ("NY", "America/New_York")]
     var body: some View {
         let p = theme.palette
-        M3Card(p: p) {
+        M3Card(theme: theme) {
             HStack(spacing: 10) {
-                ForEach(zones, id: \.0) { name, tzId in miniClock(name: name, tz: TimeZone(identifier: tzId) ?? .current, p: p) }
+                ForEach(theme.layout.worldZones.prefix(3), id: \.self) { tzId in
+                    miniClock(name: shortCity(for: tzId), tz: TimeZone(identifier: tzId) ?? .current, p: p)
+                }
             }
-        }.frame(width: 276)
+        }
+        .frame(width: 276)
+        .widgetMenu(id: "worldclock", theme: theme)
     }
     private func miniClock(name: String, tz: TimeZone, p: M3Palette) -> some View {
         var cal = Calendar.current; cal.timeZone = tz
@@ -707,7 +912,7 @@ struct WorldClockWidgetView: View {
         let m = Double(cal.component(.minute, from: clock.now))
         return VStack(spacing: 5) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: p.surface_high)).frame(width: 64, height: 64)
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: p.surface_high, alpha: 0.85)).frame(width: 64, height: 64)
                 Capsule().fill(Color(hex: p.on_surface)).frame(width: 3, height: 17).offset(y: -6).rotationEffect(.degrees((h + m / 60.0) * 30.0))
                 Capsule().fill(Color(hex: p.primary)).frame(width: 2.5, height: 22).offset(y: -9).rotationEffect(.degrees(m * 6.0))
                 Circle().fill(Color(hex: p.primary)).frame(width: 5, height: 5)
@@ -723,14 +928,14 @@ struct TodoWidgetView: View {
     @State private var draft = ""
     var body: some View {
         let p = theme.palette
-        M3Card(p: p) {
+        M3Card(theme: theme) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("To-Do").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundColor(Color(hex: p.on_surface))
                 HStack(spacing: 6) {
                     TextField("Add task...", text: $draft)
                         .textFieldStyle(.plain).font(.system(size: 12, design: .rounded)).foregroundColor(Color(hex: p.on_surface))
                         .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: p.surface_high)))
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: p.surface_high, alpha: 0.85)))
                         .onSubmit { todoStore.add(draft); draft = "" }
                     Button { todoStore.add(draft); draft = "" } label: {
                         Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundColor(Color(hex: p.on_primary))
@@ -748,10 +953,12 @@ struct TodoWidgetView: View {
                         Button { todoStore.delete(item.id) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundColor(Color(hex: p.outline)) }.buttonStyle(.plain)
                     }
                     .padding(.horizontal, 8).padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: p.surface_high, alpha: 0.85)))
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: p.surface_high, alpha: 0.72)))
                 }
             }
-        }.frame(width: 276)
+        }
+        .frame(width: 276)
+        .widgetMenu(id: "todo", theme: theme)
     }
 }
 
@@ -761,24 +968,51 @@ struct CalendarWidgetView: View {
     private let days = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
     var body: some View {
         let p = theme.palette
-        M3Card(p: p) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(clock.monthTitle).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundColor(Color(hex: p.primary))
-                HStack(spacing: 0) {
-                    ForEach(days, id: \.self) { d in Text(d).font(.system(size: 10, weight: .semibold, design: .rounded)).foregroundColor(Color(hex: p.on_surface_variant)).frame(maxWidth: .infinity) }
+        M3Card(theme: theme) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(clock.monthTitle).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundColor(Color(hex: p.primary))
+                    Spacer()
+                    Button { theme.toggleFullCalendar() } label: {
+                        Image(systemName: theme.layout.fullCalendar ? "rectangle.compress.vertical" : "rectangle.expand.vertical")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(Color(hex: p.on_surface_variant))
+                    }.buttonStyle(.plain)
                 }
                 HStack(spacing: 0) {
-                    ForEach(clock.weekDays, id: \.self) { d in
-                        let isToday = (d == clock.day)
-                        Text("\(d)").font(.system(size: 12, weight: isToday ? .bold : .medium, design: .rounded))
-                            .foregroundColor(Color(hex: isToday ? p.on_primary : p.on_surface))
-                            .frame(width: 26, height: 26).background(Circle().fill(isToday ? Color(hex: p.primary) : .clear)).frame(maxWidth: .infinity)
+                    ForEach(days, id: \.self) { d in
+                        Text(d).font(.system(size: 10, weight: .semibold, design: .rounded)).foregroundColor(Color(hex: p.on_surface_variant)).frame(maxWidth: .infinity)
+                    }
+                }
+                if theme.layout.fullCalendar {
+                    ForEach(Array(clock.monthRows.enumerated()), id: \.offset) { _, row in
+                        HStack(spacing: 0) {
+                            ForEach(Array(row.enumerated()), id: \.offset) { _, d in
+                                let isToday = (d == clock.day)
+                                Text(d == 0 ? "" : "\(d)")
+                                    .font(.system(size: 11, weight: isToday ? .bold : .medium, design: .rounded))
+                                    .foregroundColor(Color(hex: isToday ? p.on_primary : p.on_surface))
+                                    .frame(width: 24, height: 24)
+                                    .background(Circle().fill(isToday ? Color(hex: p.primary) : .clear))
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
+                    }
+                } else {
+                    HStack(spacing: 0) {
+                        ForEach(clock.weekDays, id: \.self) { d in
+                            let isToday = (d == clock.day)
+                            Text("\(d)").font(.system(size: 12, weight: isToday ? .bold : .medium, design: .rounded))
+                                .foregroundColor(Color(hex: isToday ? p.on_primary : p.on_surface))
+                                .frame(width: 26, height: 26).background(Circle().fill(isToday ? Color(hex: p.primary) : .clear)).frame(maxWidth: .infinity)
+                        }
                     }
                 }
             }
         }
         .frame(width: 260)
         .onTapGesture { runShellAsync("open -a Calendar") }
+        .widgetMenu(id: "calendar", theme: theme)
     }
 }
 
@@ -801,6 +1035,12 @@ struct SettingsDashboardView: View {
         ("clock", "Cookie Clock"), ("media", "Media & Lyrics"), ("profile", "User Profile"), ("stats", "CPU / RAM / Disk"),
         ("cutout", "Wallpaper Cutout"), ("worldclock", "World Clocks"), ("todo", "To-Do List"), ("calendar", "Calendar"),
     ]
+    private let zonePresets: [(String, [String])] = [
+        ("Tokyo / London / NY", ["Asia/Tokyo", "Europe/London", "America/New_York"]),
+        ("SF / London / Tokyo", ["America/Los_Angeles", "Europe/London", "Asia/Tokyo"]),
+        ("NY / Paris / Sydney", ["America/New_York", "Europe/Paris", "Australia/Sydney"]),
+        ("LA / Berlin / Seoul", ["America/Los_Angeles", "Europe/Berlin", "Asia/Seoul"]),
+    ]
 
     var body: some View {
         let p = theme.palette
@@ -816,7 +1056,7 @@ struct SettingsDashboardView: View {
             .padding(16).frame(width: 165).background(Color(hex: p.surface_low))
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 14) {
                     if tab == "quick" { quickTab(p) }
                     else if tab == "wallpapers" { wallpapersTab(p) }
                     else if tab == "widgets" { widgetsTab(p) }
@@ -826,7 +1066,7 @@ struct SettingsDashboardView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(hex: p.background))
         }
-        .frame(width: 760, height: 500)
+        .frame(width: 780, height: 540)
     }
 
     private func navBtn(_ id: String, _ icon: String, _ label: String) -> some View {
@@ -923,21 +1163,86 @@ struct SettingsDashboardView: View {
     private func widgetsTab(_ p: M3Palette) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Desktop Widgets").font(.system(size: 18, weight: .bold, design: .rounded)).foregroundColor(Color(hex: p.on_surface))
-            ForEach(widgetNames, id: \.0) { key, label in
+
+            // Appearance & Lock Controls
+            VStack(spacing: 8) {
                 HStack {
-                    Text(label).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(Color(hex: p.on_surface))
+                    Text("Lock Widget Positions").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(Color(hex: p.on_surface))
                     Spacer()
-                    Toggle("", isOn: Binding(get: { theme.layout.enabled[key] ?? true }, set: { theme.setWidgetEnabled(key, $0) })).labelsHidden()
+                    Toggle("", isOn: Binding(get: { theme.layout.locked }, set: { theme.setLocked($0) })).labelsHidden()
                 }
-                .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: p.surface)))
+                HStack {
+                    Text("Frosted Glass Blur").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(Color(hex: p.on_surface))
+                    Spacer()
+                    Toggle("", isOn: Binding(get: { theme.layout.useGlass }, set: { v in theme.updateLayout { $0.useGlass = v } })).labelsHidden()
+                }
+                HStack {
+                    Text("Surface Opacity").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(Color(hex: p.on_surface))
+                    Slider(value: Binding(get: { theme.layout.glassOpacity }, set: { v in theme.updateLayout { $0.glassOpacity = v } }), in: 0.35...0.95)
+                    Text(String(format: "%.0f%%", theme.layout.glassOpacity * 100)).font(.system(size: 11, design: .monospaced)).foregroundColor(Color(hex: p.on_surface_variant)).frame(width: 36)
+                }
+                HStack {
+                    Text("Widget Scale").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(Color(hex: p.on_surface))
+                    Slider(value: Binding(get: { theme.layout.widgetScale }, set: { v in theme.updateLayout({ $0.widgetScale = v }, rebuild: true) }), in: 0.8...1.25, step: 0.05)
+                    Text(String(format: "%.2fx", theme.layout.widgetScale)).font(.system(size: 11, design: .monospaced)).foregroundColor(Color(hex: p.on_surface_variant)).frame(width: 36)
+                }
+                HStack {
+                    Text("Full Month Calendar").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(Color(hex: p.on_surface))
+                    Spacer()
+                    Toggle("", isOn: Binding(get: { theme.layout.fullCalendar }, set: { v in theme.updateLayout({ $0.fullCalendar = v }, rebuild: true) })).labelsHidden()
+                }
+                HStack {
+                    Text("Clock Quote").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(Color(hex: p.on_surface))
+                    TextField("Quote text", text: Binding(get: { theme.layout.clockQuote }, set: { v in theme.updateLayout { $0.clockQuote = v } })).textFieldStyle(.roundedBorder)
+                }
+                HStack {
+                    Text("World Clocks").font(.system(size: 13, weight: .medium, design: .rounded)).foregroundColor(Color(hex: p.on_surface))
+                    Spacer()
+                    Picker("", selection: Binding(
+                        get: { theme.layout.worldZones.joined(separator: ",") },
+                        set: { v in theme.updateLayout { $0.worldZones = v.split(separator: ",").map(String.init) } }
+                    )) {
+                        ForEach(zonePresets, id: \.0) { label, zones in
+                            Text(label).tag(zones.joined(separator: ","))
+                        }
+                    }.frame(width: 200)
+                }
             }
-            HStack(spacing: 10) {
-                Button("Clock Shape: \(theme.layout.clockShape.label)") { theme.cycleClockShape() }
-                Button("Cutout Shape: \(theme.layout.cutoutShape.label)") { theme.cycleCutoutShape() }
+            .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: p.surface)))
+
+            // Shapes & Cutout Image
+            HStack(spacing: 8) {
+                Button("Clock: \(theme.layout.clockShape.label)") { theme.cycleClockShape() }
+                Button("Cutout: \(theme.layout.cutoutShape.label)") { theme.cycleCutoutShape() }
+                Button("Cutout Image…") { pickCutoutImage() }
+                if !theme.layout.customCutoutPath.isEmpty {
+                    Button("Use Wallpaper") { theme.updateLayout { $0.customCutoutPath = "" } }
+                }
                 Spacer()
                 Button("Reset Layout") { theme.resetLayout() }
             }
+
+            // Per-Widget Visibility Toggles
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                ForEach(widgetNames, id: \.0) { key, label in
+                    HStack {
+                        Text(label).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundColor(Color(hex: p.on_surface))
+                        Spacer()
+                        Toggle("", isOn: Binding(get: { theme.layout.enabled[key] ?? true }, set: { theme.setWidgetEnabled(key, $0) })).labelsHidden()
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: p.surface)))
+                }
+            }
+        }
+    }
+
+    private func pickCutoutImage() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.png, .jpeg, .webP]
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            theme.updateLayout { $0.customCutoutPath = url.path }
         }
     }
 
@@ -970,7 +1275,7 @@ struct SettingsDashboardView: View {
     }
 }
 
-// MARK: - Keyable Borderless Desktop Window (Fixes TextField Focus)
+// MARK: - Keyable Borderless Desktop Window
 final class KeyableBorderlessWindow: NSWindow {
     override var canBecomeKey: Bool { true }
 }
@@ -989,6 +1294,7 @@ final class DesktopAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         theme.onLayoutChange = { [weak self] in self?.rebuildWidgets() }
+        theme.onLockChange = { [weak self] in self?.applyLockState() }
         theme.onOpenSettings = { [weak self] in self?.showSettings() }
         rebuildWidgets()
 
@@ -999,6 +1305,13 @@ final class DesktopAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         sigSource = src
     }
 
+    private func applyLockState() {
+        let movable = !theme.layout.locked
+        for (_, w) in widgetWindows {
+            w.isMovableByWindowBackground = movable
+        }
+    }
+
     private func defaultPositions(for sf: NSRect) -> [String: NSPoint] {
         let top = sf.maxY - 64
         return [
@@ -1007,21 +1320,25 @@ final class DesktopAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             "cutout":     NSPoint(x: sf.minX + 24,  y: top - 548),
             "media":      NSPoint(x: sf.minX + 24,  y: top - 750),
             "stats":      NSPoint(x: sf.maxX - 300, y: top - 92),
-            "calendar":   NSPoint(x: sf.maxX - 284, y: top - 212),
-            "worldclock": NSPoint(x: sf.maxX - 300, y: top - 332),
-            "todo":       NSPoint(x: sf.maxX - 300, y: top - 570),
+            "calendar":   NSPoint(x: sf.maxX - 284, y: top - 310),
+            "worldclock": NSPoint(x: sf.maxX - 300, y: top - 436),
+            "todo":       NSPoint(x: sf.maxX - 300, y: top - 674),
         ]
     }
 
     private func makeWidgetWindow(id: String, origin: NSPoint, view: some View) -> NSWindow {
-        let host = NSHostingView(rootView: view)
+        let scale = CGFloat(theme.layout.widgetScale)
+        let scaledView = view.scaleEffect(scale)
+        let host = NSHostingView(rootView: scaledView)
         host.layoutSubtreeIfNeeded()
-        let win = KeyableBorderlessWindow(contentRect: NSRect(origin: origin, size: host.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
+        let baseSize = host.fittingSize
+        let size = NSSize(width: baseSize.width * scale, height: baseSize.height * scale)
+        let win = KeyableBorderlessWindow(contentRect: NSRect(origin: origin, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         win.identifier = NSUserInterfaceItemIdentifier(id)
         win.isOpaque = false
         win.backgroundColor = .clear
         win.hasShadow = false
-        win.isMovableByWindowBackground = true
+        win.isMovableByWindowBackground = !theme.layout.locked
         win.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
         win.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         win.contentView = host
@@ -1065,7 +1382,7 @@ final class DesktopAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         settings.reload()
         if settingsWindow == nil {
             let win = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 760, height: 500),
+                contentRect: NSRect(x: 0, y: 0, width: 780, height: 540),
                 styleMask: [.titled, .closable, .fullSizeContentView],
                 backing: .buffered, defer: false
             )
