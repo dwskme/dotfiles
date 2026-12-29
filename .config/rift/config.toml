@@ -111,6 +111,7 @@ app_rules = [
     { app_id = "com.apple.ArchiveUtility", floating = true },
     { app_id = "cc.ffitch.shottr", floating = true },
     { app_id = "com.bitwarden.desktop", floating = true },
+    { app_id = "com.edespino.MacVisualizer", floating = true },
     { is_resizable = false, floating = true },
 ]
 
