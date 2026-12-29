@@ -112,44 +112,24 @@ fi
 # 3. Run matugen Material 3 color generation (non-interactive source color 0)
 matugen image "$WALLPAPER" -m "$MODE" -t "$SCHEME" --source-color-index 0 -c "$HOME/.config/matugen/config.toml"
 
-# 4. Sync macOS highlight color & OmniWM border RGB from palette.json
+# 4. Sync macOS highlight & accent color (Graphite -1 avoids harsh blue focus outlines)
 if [ -f "$CACHE_DIR/palette.json" ] && command -v jq >/dev/null 2>&1; then
     read -r R G B < <(jq -r '.primary_rgb | "\(.[0]/255) \(.[1]/255) \(.[2]/255)"' "$CACHE_DIR/palette.json")
     defaults write NSGlobalDomain AppleHighlightColor -string "$R $G $B" >/dev/null 2>&1 || true
-
-    # Update OmniWM active border RGB in settings.luau cleanly
-    SETTINGS="$HOME/.config/omniwm/settings.luau"
-    if [ -f "$SETTINGS" ]; then
-        python3 - "$SETTINGS" "$R" "$G" "$B" <<'PY'
-import re, sys
-path, r, g, b = sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4])
-txt = open(path).read()
-pat = re.compile(r'(borders\s*=\s*\{.*?color\s*=\s*\{[^}]*?blue\s*=\s*)[0-9.]+([^}]*?green\s*=\s*)[0-9.]+([^}]*?red\s*=\s*)[0-9.]+', re.S)
-new_txt, n = pat.subn(lambda m: f"{m.group(1)}{b:.3f}{m.group(2)}{g:.3f}{m.group(3)}{r:.3f}", txt, count=1)
-if n:
-    open(path, "w").write(new_txt)
-PY
-    fi
+    defaults write NSGlobalDomain AppleAccentColor -int -1 >/dev/null 2>&1 || true
 fi
 
-# 5. Live-reload OmniWM shell theme (force reload so new colors apply immediately)
-if command -v omniwmctl >/dev/null 2>&1 && omniwmctl ping >/dev/null 2>&1; then
-    omniwmctl shell theme native >/dev/null 2>&1 || true
-    sleep 0.08
-    omniwmctl shell theme ricespice >/dev/null 2>&1 || true
-fi
-
-# 6. Reload Ghostty live if running
+# 5. Reload Ghostty live if running
 if pgrep -x ghostty >/dev/null 2>&1; then
     killall -USR2 ghostty >/dev/null 2>&1 || true
 fi
 
-# 7. Sync Vencord / Discord CSS if present
+# 6. Sync Vencord / Discord CSS if present
 if [ -d "$HOME/.config/Vencord/settings" ] && [ -f "$CACHE_DIR/discord-ricespice.css" ]; then
     cp -f "$CACHE_DIR/discord-ricespice.css" "$HOME/.config/Vencord/settings/quickCss.css" 2>/dev/null || true
 fi
 
-# 8. Refresh Spicetify if Spotify is configured
+# 7. Refresh Spicetify if Spotify is configured
 if command -v spicetify >/dev/null 2>&1 && [ -f "$HOME/.config/spicetify/config-xpui.ini" ]; then
     spicetify config current_theme riceSpice color_scheme riceSpice >/dev/null 2>&1 || true
     spicetify refresh -s >/dev/null 2>&1 || true

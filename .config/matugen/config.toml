@@ -2,10 +2,6 @@
 reload_apps = false
 caching = false
 
-[templates.omniwm]
-input_path = "~/.config/matugen/templates/omniwm.luau"
-output_path = "~/.config/omniwm/shell/themes/ricespice.luau"
-
 [templates.palette]
 input_path = "~/.config/matugen/templates/palette.json"
 output_path = "~/.cache/ricespice/palette.json"

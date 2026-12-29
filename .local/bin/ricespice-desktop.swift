@@ -97,7 +97,7 @@ struct AsyncLocalThumb: View {
             }
         }
         .onAppear { ThumbnailCache.shared.load(path: path, maxPixel: maxPixel) { image = $0 } }
-        .onChange(of: path) { newPath in ThumbnailCache.shared.load(path: newPath, maxPixel: maxPixel) { image = $0 } }
+        .onChange(of: path) { _, newPath in ThumbnailCache.shared.load(path: newPath, maxPixel: maxPixel) { image = $0 } }
     }
 }
 
@@ -234,14 +234,21 @@ final class ThemeStore: ObservableObject {
     }
 
     func loadState() {
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: statePath)),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
-        let w = (obj["wallpaper"] as? String) ?? ""
-        let m = (obj["mode"] as? String) ?? "dark"
-        let s = (obj["scheme"] as? String) ?? "scheme-tonal-spot"
+        var w = ""
+        if let data = try? Data(contentsOf: URL(fileURLWithPath: statePath)),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            w = (obj["wallpaper"] as? String) ?? ""
+            let m = (obj["mode"] as? String) ?? "dark"
+            let s = (obj["scheme"] as? String) ?? "scheme-tonal-spot"
+            if m != currentMode { currentMode = m }
+            if s != currentScheme { currentScheme = s }
+        }
+        if let screen = NSScreen.main,
+           let liveURL = NSWorkspace.shared.desktopImageURL(for: screen)?.path,
+           !liveURL.isEmpty {
+            w = liveURL
+        }
         if w != currentWallpaper { currentWallpaper = w }
-        if m != currentMode { currentMode = m }
-        if s != currentScheme { currentScheme = s }
     }
 
     func setWidgetEnabled(_ key: String, _ on: Bool) { layout.enabled[key] = on; layout.save(); onLayoutChange?() }
@@ -587,13 +594,13 @@ struct MediaWidgetView: View {
                 }
                 HStack(spacing: 18) {
                     Spacer()
-                    Button { runShellAsync("omniwmctl command media-previous") } label: { Image(systemName: "backward.fill") }.buttonStyle(.plain).foregroundColor(Color(hex: p.on_surface_variant))
-                    Button { runShellAsync("omniwmctl command media-play-pause") } label: {
+                    Button { runShellAsync("/opt/homebrew/bin/nowplaying-cli previous") } label: { Image(systemName: "backward.fill") }.buttonStyle(.plain).foregroundColor(Color(hex: p.on_surface_variant))
+                    Button { runShellAsync("/opt/homebrew/bin/nowplaying-cli togglePlayPause") } label: {
                         Image(systemName: media.media.playing ? "pause.fill" : "play.fill")
                             .font(.system(size: 15, weight: .bold)).foregroundColor(Color(hex: p.on_primary))
                             .frame(width: 40, height: 40).background(AnyWidgetShape(kind: .cookie).fill(Color(hex: p.primary)))
                     }.buttonStyle(.plain)
-                    Button { runShellAsync("omniwmctl command media-next") } label: { Image(systemName: "forward.fill") }.buttonStyle(.plain).foregroundColor(Color(hex: p.on_surface_variant))
+                    Button { runShellAsync("/opt/homebrew/bin/nowplaying-cli next") } label: { Image(systemName: "forward.fill") }.buttonStyle(.plain).foregroundColor(Color(hex: p.on_surface_variant))
                     Spacer()
                 }
             }

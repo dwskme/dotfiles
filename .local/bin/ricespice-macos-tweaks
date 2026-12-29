@@ -4,8 +4,8 @@ set -euo pipefail
 # Reversible macOS speed & minimal chrome tweaks for riceSpice (no sudo)
 case "${1:-apply}" in
     apply)
-        # Keep macOS menu bar static (no hover slide-down over OmniWM overlappingMenuBar) & auto-hide Dock
-        defaults write NSGlobalDomain _HIHideMenuBar -bool false
+        # Auto-hide macOS native menu bar (so StableBar stays the single bar) & auto-hide Dock
+        defaults write NSGlobalDomain _HIHideMenuBar -bool true
         defaults write com.apple.dock autohide -bool true
         defaults write com.apple.dock autohide-delay -float 0
         defaults write com.apple.dock autohide-time-modifier -float 0.12

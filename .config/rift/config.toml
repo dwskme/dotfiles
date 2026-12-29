@@ -73,7 +73,7 @@ swipe_vertical_tolerance = 0.4
 skip_empty = false
 fingers = 3
 distance_pct = 0.08
-haptics_enabled = true
+haptics_enabled = false
 
 [settings.drag_drop]
 enabled = true
@@ -144,8 +144,8 @@ comb1 = "Alt + Shift"
 
 # Window actions
 "Alt + Q" = "close_window"
-"Alt + F" = "toggle_fullscreen_within_gaps"
-"Alt + Shift + F" = "toggle_fullscreen"
+"Alt + F" = "toggle_fullscreen"
+"Alt + Shift + F" = "toggle_fullscreen_within_gaps"
 "Alt + Shift + Space" = { toggle_window_floating = { center = true } }
 "Alt + E" = "toggle_orientation"
 "Alt + Shift + B" = "balance"
